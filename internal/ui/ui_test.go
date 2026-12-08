@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +12,7 @@ import (
 	"raf/internal/find"
 	"raf/internal/lib"
 	"raf/internal/term"
+	"raf/internal/viewer"
 )
 
 func TestWrap(t *testing.T) {
@@ -202,45 +202,6 @@ func TestFindRows(t *testing.T) {
 	}
 }
 
-func TestFoil(t *testing.T) {
-	p := &lib.Paper{Name: "x", Title: "Flow and transport in canopies", Star: true,
-		Status: lib.Reading, Tier: lib.Legendary}
-	a := &App{fx: true, now: 10}
-	if l := a.title(p, p.Title, term.Plain, 0); len(l) != 1 || a.next != 0 {
-		t.Errorf("at rest: %d segments, next %v", len(l), a.next)
-	}
-	a.begin(&a.juice.shine, []*lib.Paper{p}) // just starred: a sweep at once
-	if l := a.title(p, p.Title, term.Plain, 0); a.next != tick || l[0].St.BG != 0 {
-		t.Errorf("just starred: next %v, first %+v", a.next, l[0])
-	}
-	a.now += 0.6
-	if l := a.title(p, p.Title, term.Plain, 0); len(l) < 3 {
-		t.Errorf("sweeping: %d segments", len(l))
-	}
-	a.next = 0
-	a.now += float64(len(p.Title)+2*foilBand) / foilSpeed // swept once, and done
-	if l := a.title(p, p.Title, term.Plain, 0); len(l) != 1 || a.next != 0 {
-		t.Errorf("after: %d segments, next %v", len(l), a.next)
-	}
-}
-
-func TestFire(t *testing.T) {
-	a := &App{fx: true, now: 10} // StreakFire 0: even no streak burns
-	a.statsLines(stats{}, 60, a.now, true)
-	if a.next != tick {
-		t.Errorf("opening: next %v", a.next)
-	}
-	a.next, a.now = 0, 10+fireFor
-	still := a.statsLines(stats{}, 60, 10, true)
-	a.now += 5
-	if again := a.statsLines(stats{}, 60, 10, true); a.next != 0 || !reflect.DeepEqual(again, still) {
-		t.Errorf("after the burn: next %v, still %v", a.next, reflect.DeepEqual(again, still))
-	}
-	if a.statsLines(stats{}, 60, math.Inf(-1), false); a.next != 0 {
-		t.Errorf("preview: next %v", a.next)
-	}
-}
-
 func TestSixelBits(t *testing.T) {
 	if !sixelIn("62;4;22") || sixelIn("6") || sixelIn("62;41") {
 		t.Error("sixelIn")
@@ -318,5 +279,47 @@ func TestLineageControls(t *testing.T) {
 	v.Key(a, "+")
 	if p.Tier != lib.Legendary || p.Lineage {
 		t.Fatal("raised beyond Legendary")
+	}
+}
+
+func TestSelectedPaperCues(t *testing.T) {
+	p := &lib.Paper{Name: "x", PDF: "x.pdf", Title: "Flow", Tier: lib.Epic, Star: true, Status: lib.Reading}
+	a := &App{places: map[string]viewer.Place{"x": {At: 0.6}}}
+	var c cursor
+	row := c.rows(1, 1, func(int) term.Line { return a.paperLine(p, 80, true) })[0]
+	if row[0].St.BG != cMark {
+		t.Fatal("selected row lost its mark")
+	}
+	var text strings.Builder
+	for _, seg := range row[1:] {
+		if seg.St.BG != cSel {
+			t.Fatalf("selection missing from %q", seg.Text)
+		}
+		if strings.HasPrefix(seg.Text, p.Title) && seg.St.FG != tierColors[p.Tier] {
+			t.Fatal("missing tier color")
+		}
+		text.WriteString(seg.Text)
+	}
+	for _, cue := range []string{"◆★", "Flow", "▰▰▰▱▱"} {
+		if !strings.Contains(text.String(), cue) {
+			t.Errorf("missing %q in %q", cue, text.String())
+		}
+	}
+}
+
+func TestStatsShowsFinalCounts(t *testing.T) {
+	a := &App{}
+	s := stats{streak: 9, readWeek: 4, readMonth: 12, readYear: 83, tiers: map[lib.Tier]int{lib.Rare: 37}}
+	var text strings.Builder
+	for _, row := range a.statsLines(s, 80, true) {
+		for _, seg := range row {
+			text.WriteString(seg.Text)
+		}
+		text.WriteByte('\n')
+	}
+	for _, want := range []string{"9 days", "4 this week", "12 this month", "83 this year", strings.Repeat("▰", 30) + " 37"} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("missing %q on first draw", want)
+		}
 	}
 }

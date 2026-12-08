@@ -1,7 +1,5 @@
 # key hints on the bottom line.
 hints = true
-# card-game effects when you star, read or raise a tier. false: none.
-effects = true
 # colors. terminal: your terminal's own, like lf. table: dark felt, like a
 # card table.
 theme = terminal
@@ -19,8 +17,6 @@ add_mode = auto
 # how p pastes and y copies. auto: wl-paste and wl-copy on wayland, else
 # xclip or xsel. wayland or x11 to choose.
 clipboard = auto
-# days in a row with a paper opened before the streak on Stats catches fire.
-streak_fire = 7
 
 # folders where new papers land, top level only. the start page counts the
 # pdfs here that are not in the library yet.

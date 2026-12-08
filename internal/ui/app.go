@@ -51,12 +51,7 @@ type App struct {
 	quit    bool
 	gen     int // bumped when papers change, so views know to refresh
 
-	start  time.Time
-	now    float64       // seconds since start: the clock of the effects
-	fx     bool          // effects on, for this frame
-	next   time.Duration // when the soonest effect drawn this frame changes; 0 for none
-	busy   bool          // work runs in the background: draw again soon
-	juice  juice         // flashes, bursts and pops going on
+	busy   bool // work runs in the background: draw again soon
 	notes  map[string]notesHead
 	recent map[string]time.Time // papers opened this run: newest sorts first
 	opener []string             // the auto opener, found once
@@ -104,7 +99,7 @@ func Run(args []string) error {
 	if cfgDir == "" {
 		cfgDir = filepath.Join(home, ".config")
 	}
-	a := &App{cfgPath: filepath.Join(cfgDir, "raf", "config"), start: time.Now(),
+	a := &App{cfgPath: filepath.Join(cfgDir, "raf", "config"),
 		notes: map[string]notesHead{}, recent: map[string]time.Time{}, guesses: map[string]*guess{}, addedFrom: map[string]bool{}}
 	a.cfg, err = config.Load(a.cfgPath)
 	setTheme(a.cfg.Theme)
@@ -140,8 +135,7 @@ func Run(args []string) error {
 	}
 	for !a.quit && len(a.views) > 0 {
 		c := a.conf()
-		a.now = time.Since(a.start).Seconds()
-		a.fx, a.next, a.busy = c.Effects, 0, false
+		a.busy = false
 		a.pollFetch()
 		h := a.t.H - 1
 		if l, ok := a.top().(lister); ok {
@@ -155,20 +149,13 @@ func Run(args []string) error {
 			lines = append(lines, nil)
 		}
 		st := sDim
-		msg := a.msg
-		switch dt := a.now - a.juice.pop; {
-		case a.juice.pop > 0 && dt < popChip: // a chip, then colored text
-			st, msg = term.Style{FG: cInk, BG: a.juice.popColor, Bold: true}, " "+a.msg+" "
-			a.wake(tick)
-		case a.juice.pop > 0 && dt < popFor:
-			st, msg = term.Style{FG: a.juice.popColor, Bold: true}, " "+a.msg
-			a.wake(tick)
+		switch {
 		case a.msgAsk:
 			st = term.Style{FG: cGold, Bold: true}
 		case a.msgErr:
 			st = sRed
 		}
-		bottom := term.Text(msg, st)
+		bottom := term.Text(a.msg, st)
 		right := status(a, a.top())
 		if hv, ok := a.top().(hinter); ok && a.msg == "" && c.Hints {
 			hs := hv.Hints(a) // as many as fit, first ones first
@@ -186,14 +173,10 @@ func Run(args []string) error {
 		a.placeImage(a.t.Draw(lines, cur.bg))
 
 		var wait time.Duration
-		if a.next > 0 && !unfocused {
-			wait = max(a.next, time.Second/50)
-		}
-		if a.busy && (wait == 0 || wait > time.Second/20) {
+		if a.busy {
 			wait = time.Second / 20
 		}
 		k := a.t.Next(wait)
-		a.now = time.Since(a.start).Seconds() // effects a key starts start now, not at the last frame
 		switch k {
 		case "", "tick":
 			continue
@@ -211,7 +194,7 @@ func Run(args []string) error {
 			a.t.CellW, _ = strconv.Atoi(w)
 			continue
 		}
-		a.msg, a.msgErr, a.msgAsk, a.juice.pop = "", false, false, 0
+		a.msg, a.msgErr, a.msgAsk = "", false, false
 		if f := a.onKey; f != nil && k != "ctrl-c" {
 			a.onKey = nil
 			a.choices = nil
@@ -262,7 +245,7 @@ func (a *App) pop() {
 }
 
 func (a *App) say(f string, args ...any) {
-	a.msg, a.msgErr, a.juice.pop = fmt.Sprintf(f, args...), false, 0
+	a.msg, a.msgErr = fmt.Sprintf(f, args...), false
 }
 
 // ask asks a yes or no question on the bottom line; y runs f.

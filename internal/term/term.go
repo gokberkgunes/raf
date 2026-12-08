@@ -1,7 +1,6 @@
 // Package term is a tiny terminal layer: raw mode, keys, resize, drawing.
 // It is yurt's, plus 24-bit color, cell widths and a cell diff: only
-// cells that changed are written, so effects can redraw many times a
-// second without flooding the terminal.
+// cells that changed are written.
 package term
 
 import (

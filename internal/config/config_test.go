@@ -34,12 +34,12 @@ func TestShippedConfigIsDefault(t *testing.T) {
 }
 
 func TestLoad(t *testing.T) {
-	c, err := Load(write(t, "# hi\nsort = opened\nhints = false\neffects=false\nlibrary = \"~/my papers\"\nopener = zathura --fork\n"+
+	c, err := Load(write(t, "# hi\nsort = opened\nhints = false\neffects=false\nstreak_fire=7\nlibrary = \"~/my papers\"\nopener = zathura --fork\n"+
 		"add_mode = copy\n\n[inbox]\n# mine\n~/dl\n\n[ignore]\n\"/tmp/a b.pdf\"\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{RatingSystem: Tier, Hints: false, Effects: false, Theme: "terminal", Clipboard: "auto", Library: "~/my papers", Opener: "zathura --fork", AddMode: "copy", StreakFire: 7,
+	want := Config{RatingSystem: Tier, Hints: false, Theme: "terminal", Clipboard: "auto", Library: "~/my papers", Opener: "zathura --fork", AddMode: "copy",
 		Inbox: []string{"~/dl"}, Find: []string{"~", "/tmp"}, Ignore: []string{"/tmp/a b.pdf"}}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("got %+v, want %+v", c, want)
@@ -55,7 +55,6 @@ func TestBad(t *testing.T) {
 		"opener = \"open":      "bad config line 1: opener",
 		"[found]":              "bad config line 1: [found]",
 		"add_mode = mv":        "bad config line 1: add_mode",
-		"streak_fire = 0":      "bad config line 1: streak_fire",
 		"theme = dark":         "bad config line 1: theme",
 		"rating_system = both": "bad config line 1: rating_system",
 		"clipboard = mac":      "bad config line 1: clipboard",

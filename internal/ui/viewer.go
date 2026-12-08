@@ -73,7 +73,7 @@ func (a *App) askRead(ps []*lib.Paper) {
 		if yes {
 			setStatus(p, lib.Read)
 			if a.save([]*lib.Paper{p}, "status", "finished") {
-				a.cheer([]*lib.Paper{p})
+				a.reportRead(1)
 			}
 		}
 		a.askRead(ps[1:])

@@ -114,9 +114,7 @@ func (a *App) placeImage(full bool) {
 	if old := a.img; old != nil && (w == nil || w.key != old.key || w.row != old.row || w.col != old.col) {
 		a.t.Forget(old.row, old.col, old.h, old.w)
 		a.img = nil
-		if w != nil {
-			a.wake(time.Millisecond)
-		}
+		a.busy = true // redraw the cells invalidated by Forget
 		return
 	}
 	if w != nil && (a.img == nil || full) {

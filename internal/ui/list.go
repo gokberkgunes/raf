@@ -160,13 +160,12 @@ func (a *App) pick(pred func(p *lib.Paper) bool, query, text string) []*lib.Pape
 }
 
 // paperLine is one row: mark, status, star, year, first author, title.
-func (a *App) paperLine(p *lib.Paper, w int, marked bool) (l term.Line) {
+func (a *App) paperLine(p *lib.Paper, w int, marked bool) term.Line {
 	mark := term.Seg{Text: " "}
 	if marked {
 		mark.St.BG = cMark
 	}
-	defer a.flashRow(p, &l)
-	l = term.Line{mark, a.statusMark(p), starMark(p), {Text: " "}}
+	l := term.Line{mark, a.statusMark(p), starMark(p), {Text: " "}}
 	if p.Lineage {
 		l = append(l, term.Seg{Text: "L ", St: term.Style{FG: cLineage}})
 	}
@@ -180,26 +179,10 @@ func (a *App) paperLine(p *lib.Paper, w int, marked bool) (l term.Line) {
 	}
 	pl, ok := a.places[p.Name]
 	if !ok || p.Status != lib.Reading || w < 40 {
-		return append(l, a.title(p, trunc(p.Title, w-width(l)), term.Plain, 0)...)
+		return append(l, term.Seg{Text: trunc(p.Title, w-width(l)), St: term.Style{FG: a.paperColor(p)}})
 	}
-	l = append(l, a.title(p, pad(trunc(p.Title, w-width(l)-6), w-width(l)-6), term.Plain, 0)...)
+	l = append(l, term.Seg{Text: pad(p.Title, w-width(l)-6), St: term.Style{FG: a.paperColor(p)}})
 	return append(append(l, term.Seg{Text: " "}), progress(pl.At, 5)...)
-}
-
-// flashRow lights a row up gold for a moment after its paper was read.
-func (a *App) flashRow(p *lib.Paper, l *term.Line) {
-	dt, ok := a.since(a.juice.flash, p.Name, flashFor)
-	if !ok {
-		return
-	}
-	k := dt / flashFor
-	for i := range *l {
-		s := &(*l)[i]
-		s.St.BG = blend(rgbOf(cGold), rgbOf(cur.sel), k)
-		if k < 0.5 {
-			s.St.FG = cInk
-		}
-	}
 }
 
 // statusMark: ○ unread, ◆ reading (in its tier color), ✓ read, ! no pdf.
@@ -374,7 +357,7 @@ func (v *listView) Key(a *App, k string) {
 		if a.save(ps, "status", "finished") {
 			a.say("%s%s", count(ps), next)
 			if next == lib.Read {
-				a.cheer(ps)
+				a.reportRead(len(ps))
 			}
 		}
 	case "S":
@@ -387,10 +370,6 @@ func (v *listView) Key(a *App, k string) {
 		}
 		if a.save(ps, "star") {
 			a.say("%s%s", count(ps), map[bool]string{true: "★ starred", false: "unstarred"}[on])
-			if on {
-				a.begin(&a.juice.shine, ps) // the foil sweeps at once
-				a.popUp(cGold)
-			}
 		}
 	case "L":
 		on := false
@@ -411,7 +390,6 @@ func (v *listView) Key(a *App, k string) {
 		if a.cfg.RatingSystem.Numeric() {
 			return
 		}
-		var raised []*lib.Paper
 		for _, q := range ps {
 			switch {
 			case k == "-" && q.Tier == lib.Poor:
@@ -422,7 +400,6 @@ func (v *listView) Key(a *App, k string) {
 				q.Lineage = false
 			case q.Tier < lib.Legendary:
 				q.Tier++
-				raised = append(raised, q)
 			}
 		}
 		if a.save(ps, "tier", "lineage") {
@@ -435,9 +412,6 @@ func (v *listView) Key(a *App, k string) {
 				a.say("%s", label)
 			} else {
 				a.say("updated %d papers", len(ps))
-			}
-			if len(raised) > 0 {
-				a.burst(raised)
 			}
 		}
 	case "0", "1", "2", "3", "4", "5":

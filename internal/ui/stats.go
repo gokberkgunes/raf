@@ -3,8 +3,8 @@ package ui
 import (
 	"cmp"
 	"fmt"
-	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -77,57 +77,28 @@ func b2i(b bool) int {
 	return 0
 }
 
-// statsView is the Stats page. Its numbers roll up when it opens.
-type statsView struct{ opened float64 }
-
-// roll is n rolling up from 0 in the first moment of the page.
-func (a *App) roll(n int, opened float64) int {
-	k := (a.now - opened) / 0.8
-	if k >= 1 || !a.fx {
-		return n
-	}
-	a.wake(tick)
-	return int(math.Round(float64(n) * (1 - math.Pow(1-k, 3)))) // fast, then slowing
-}
+type statsView struct{}
 
 // statsLines draws the stats in w cells. full adds the tiers and tags.
-func (a *App) statsLines(s stats, w int, opened float64, full bool) []term.Line {
-	n := func(x int) string { return fmt.Sprint(a.roll(x, opened)) }
+func (a *App) statsLines(s stats, w int, full bool) []term.Line {
 	gold := term.Style{FG: cGold, Bold: true}
 	var out []term.Line
 
-	fire := s.streak >= a.cfg.StreakFire
-	streak := fmt.Sprintf(" %s days", n(s.streak))
+	streak := fmt.Sprintf(" %d days", s.streak)
 	if s.streak == 1 {
 		streak = " 1 day"
 	}
-	burn := fireFor // the fire burns as the page opens, then stands still
-	if a.fx {
-		burn = min(a.now-opened, fireFor)
-	}
-	if fire && a.fx {
-		out = append(out, flames(len(streak)+2, burn)...)
-	}
-	l := term.Line{{Text: " streak  ", St: sDim}}
-	if fire {
-		l = append(l, fireText(streak, burn)...)
-		if burn < fireFor {
-			a.wake(tick)
-		}
-	} else {
-		l = append(l, term.Seg{Text: streak, St: gold})
-	}
-	out = append(out, l, nil)
+	out = append(out, term.Line{{Text: " streak  ", St: sDim}, {Text: streak, St: gold}}, nil)
 
 	out = append(out, term.Line{{Text: " read    ", St: sDim},
-		{Text: " " + n(s.readWeek), St: gold}, {Text: " this week   ", St: sDim},
-		{Text: n(s.readMonth), St: gold}, {Text: " this month   ", St: sDim},
-		{Text: n(s.readYear), St: gold}, {Text: " this year", St: sDim}}, nil)
+		{Text: " " + strconv.Itoa(s.readWeek), St: gold}, {Text: " this week   ", St: sDim},
+		{Text: strconv.Itoa(s.readMonth), St: gold}, {Text: " this month   ", St: sDim},
+		{Text: strconv.Itoa(s.readYear), St: gold}, {Text: " this year", St: sDim}}, nil)
 	out = append(out, heatmap(s.opens, w)...)
 	out = append(out, nil, term.Line{{Text: " papers  ", St: sDim},
-		{Text: " ○ ", St: sDim}, {Text: n(s.status[lib.Unread]) + " unread  "},
-		{Text: "◆ ", St: term.Style{FG: cTeal}}, {Text: n(s.status[lib.Reading]) + " reading  "},
-		{Text: "✓ ", St: term.Style{FG: cTeal}}, {Text: n(s.status[lib.Read]) + " read"}})
+		{Text: " ○ ", St: sDim}, {Text: strconv.Itoa(s.status[lib.Unread]) + " unread  "},
+		{Text: "◆ ", St: term.Style{FG: cTeal}}, {Text: strconv.Itoa(s.status[lib.Reading]) + " reading  "},
+		{Text: "✓ ", St: term.Style{FG: cTeal}}, {Text: strconv.Itoa(s.status[lib.Read]) + " read"}})
 	if !full {
 		return out
 	}
@@ -144,7 +115,7 @@ func (a *App) statsLines(s stats, w int, opened float64, full bool) []term.Line 
 		}
 		bar := max(1, c*min(max(w-30, 10), 30)/most)
 		out = append(out, term.Line{{Text: label, St: sDim}, {Text: pad(name, 10), St: st},
-			{Text: strings.Repeat("▰", a.roll(bar, opened)), St: st}, {Text: " " + n(c), St: sDim}})
+			{Text: strings.Repeat("▰", bar), St: st}, {Text: " " + strconv.Itoa(c), St: sDim}})
 	}
 	if a.cfg.RatingSystem.Numeric() {
 		most = max(1, slices.Max(s.ratings[:]))
@@ -183,6 +154,8 @@ func (a *App) statsLines(s stats, w int, opened float64, full bool) []term.Line 
 	return out
 }
 
+var heatColors = [...]term.Color{term.Hex("#80632e"), term.Hex("#a7803c"), term.Hex("#cd9c4a"), cGold}
+
 // heatmap is the days you opened papers, the last weeks in columns,
 // Monday on top: dim dots, then deeper gold the more papers.
 func heatmap(opens map[string]int, w int) []term.Line {
@@ -200,7 +173,7 @@ func heatmap(opens map[string]int, w int) []term.Line {
 			}
 			cell := term.Seg{Text: "· ", St: sDim}
 			if k := opens[d.Format("2006-01-02")]; k > 0 {
-				cell = term.Seg{Text: "■ ", St: term.Style{FG: blend([3]float64{0x5a, 0x46, 0x20}, rgbOf(cGold), float64(min(k, 4))/4)}}
+				cell = term.Seg{Text: "■ ", St: term.Style{FG: heatColors[min(k, 4)-1]}}
 			}
 			out[r] = append(out[r], cell)
 		}
@@ -208,53 +181,8 @@ func heatmap(opens map[string]int, w int) []term.Line {
 	return out
 }
 
-// fireColors are a flame's, from its root to its tips.
-var fireColors = []term.Color{term.Hex("#fe5f55"), term.Hex("#fd7b3c"), term.Hex("#fda200"), term.Hex("#f3b958")}
-
-// fireText draws text burning: each letter in a flame color, as it
-// flickers at t.
-func fireText(s string, t float64) term.Line {
-	var l term.Line
-	i := 0
-	for _, r := range s {
-		f := (math.Sin(t*9+float64(i)*1.7) + math.Sin(t*13.3+float64(i)*0.6) + 2) / 4
-		l = append(l, term.Seg{Text: string(r), St: term.Style{FG: fireColors[min(int(f*4), 3)], Bold: true}})
-		i++
-	}
-	return compact(l)
-}
-
-// flames are three rows of fire over the streak, w wide, as they flicker
-// at t.
-func flames(w int, t float64) []term.Line {
-	const blocks = " ▁▂▃▄▅▆▇█"
-	rs := []rune(blocks)
-	out := make([]term.Line, 3)
-	for c := range w {
-		// height in rows, 0 to 3: taller in the middle, flickering
-		mid := 1 - math.Abs(float64(c)-float64(w-1)/2)/(float64(w)/2+1)
-		f := (math.Sin(t*7+float64(c)*2.1) + math.Sin(t*11.7+float64(c)*0.9) + 2) / 4
-		h := 3 * mid * (0.45 + 0.55*f)
-		for r := range 3 { // r 0 is the top row
-			level := h - float64(2-r)
-			ch := " "
-			switch {
-			case level >= 1:
-				ch = "█"
-			case level > 0:
-				ch = string(rs[int(level*8)])
-			}
-			out[r] = append(out[r], term.Seg{Text: ch, St: term.Style{FG: fireColors[[]int{3, 2, 0}[r]]}})
-		}
-	}
-	for r := range out {
-		out[r] = append(term.Line{{Text: "        "}}, compact(out[r])...)
-	}
-	return out
-}
-
 func (v *statsView) Draw(a *App, w, h int) []term.Line {
-	return frame(w, h, w-2, term.Line{{Text: "stats", St: sBold}}, a.statsLines(makeStats(a.papers, time.Now()), w-2, v.opened, true), nil)
+	return frame(w, h, w-2, term.Line{{Text: "stats", St: sBold}}, a.statsLines(makeStats(a.papers, time.Now()), w-2, true), nil)
 }
 
 func (v *statsView) Hints(a *App) []string { return []string{"h: back"} }
@@ -277,9 +205,25 @@ func statsItem(a *App) menuItem {
 	return menuItem{
 		label: "Stats",
 		count: count,
-		do:    func(a *App) { a.push(&statsView{opened: a.now}) },
+		do:    func(a *App) { a.push(&statsView{}) },
 		prev: func(a *App, w, rows int) []term.Line {
-			return a.statsLines(s, w, math.Inf(-1), false) // opened long ago: no roll, no burn
+			return a.statsLines(s, w, false)
 		},
 	}
+}
+
+// mondayOf is the Monday of t's week, as a day.
+func mondayOf(t time.Time) string {
+	return t.AddDate(0, 0, -(int(t.Weekday())+6)%7).Format("2006-01-02")
+}
+
+func (a *App) reportRead(count int) {
+	week := 0
+	monday := mondayOf(time.Now())
+	for _, p := range a.papers {
+		if p.Status == lib.Read && p.Finished >= monday {
+			week++
+		}
+	}
+	a.say("+%d read · %d this week", count, week)
 }

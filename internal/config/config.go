@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 )
 
@@ -27,14 +26,12 @@ func (r RatingSystem) Numeric() bool { return r == Stars || r == Grade }
 // Config holds all settings.
 type Config struct {
 	Hints        bool // key hints on the bottom line
-	Effects      bool // card-game effects; false keeps everything still
 	RatingSystem RatingSystem
 	Theme        string   // terminal or table
 	Clipboard    string   // auto, wayland or x11
 	Library      string   // where pdf/, raf/ and md/ live; may start with ~/
 	Opener       string   // auto, or a command that gets the pdf path last
 	AddMode      string   // auto, move, copy or ask
-	StreakFire   int      // days in a row before the streak burns
 	Inbox        []string // folders where new papers land
 	Find         []string // folders Find looks through
 	Ignore       []string // files and folders the inbox and Find leave out
@@ -42,8 +39,8 @@ type Config struct {
 
 // Default settings.
 func Default() Config {
-	return Config{RatingSystem: Tier, Hints: true, Effects: true, Theme: "terminal", Clipboard: "auto", Library: "~/.local/share/raf", Opener: "auto",
-		AddMode: "auto", StreakFire: 7, Inbox: []string{"$XDG_DOWNLOAD_DIR", "/tmp"}, Find: []string{"~", "/tmp"}}
+	return Config{RatingSystem: Tier, Hints: true, Theme: "terminal", Clipboard: "auto", Library: "~/.local/share/raf", Opener: "auto",
+		AddMode: "auto", Inbox: []string{"$XDG_DOWNLOAD_DIR", "/tmp"}, Find: []string{"~", "/tmp"}}
 }
 
 // sections are the [name] parts of the file, each a list of paths.
@@ -98,19 +95,19 @@ func Load(path string) (Config, error) {
 			return c, bad(k)
 		}
 		switch k {
-		case "hints", "effects":
+		case "hints":
 			if v != "true" && v != "false" {
 				return c, bad(k)
 			}
-			*map[string]*bool{"hints": &c.Hints, "effects": &c.Effects}[k] = v == "true"
+			c.Hints = v == "true"
 		case "rating_system":
 			mode := RatingSystem(v)
 			if mode != Tier && !mode.Numeric() {
 				return c, bad(k)
 			}
 			c.RatingSystem = mode
-		case "sort":
-			continue // Ignore the retired setting in older config files.
+		case "sort", "effects", "streak_fire":
+			continue // Ignore retired settings in older config files.
 		case "clipboard":
 			if v != "auto" && v != "wayland" && v != "x11" {
 				return c, bad(k)
@@ -131,12 +128,6 @@ func Load(path string) (Config, error) {
 				return c, bad(k)
 			}
 			c.Opener = v
-		case "streak_fire":
-			n, err := strconv.Atoi(v)
-			if err != nil || n < 1 {
-				return c, bad(k)
-			}
-			c.StreakFire = n
 		case "add_mode":
 			if v != "auto" && v != "move" && v != "copy" && v != "ask" {
 				return c, bad(k)

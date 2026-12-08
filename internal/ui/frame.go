@@ -11,8 +11,7 @@ import (
 // at the last draw, for the counter on the bottom line.
 type cursor struct{ sel, top, n int }
 
-// unfocused is set while the terminal has lost focus: no selection bar
-// and no animation, like lf.
+// Suppress the selection bar while the terminal is unfocused.
 var unfocused bool
 
 // lister is a view with a cursor.
@@ -67,7 +66,7 @@ func (c *cursor) fix(n, h int) {
 
 // rows draws the visible part of a list of n items, the cursor row with
 // the selection bar. line makes one item; only visible ones are made, so
-// effects off screen don't keep the clock running.
+// off-screen rows need no formatting.
 func (c *cursor) rows(n, h int, line func(i int) term.Line) []term.Line {
 	c.n = n
 	c.fix(n, h)
@@ -77,7 +76,7 @@ func (c *cursor) rows(n, h int, line func(i int) term.Line) []term.Line {
 		if i == c.sel && !unfocused {
 			l = append(term.Line(nil), l...)
 			for j := range l {
-				if l[j].St.BG == 0 { // a mark or a flash shows through
+				if l[j].St.BG == 0 { // a mark shows through
 					l[j].St.BG = cSel
 				}
 			}

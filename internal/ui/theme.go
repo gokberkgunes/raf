@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"hash/fnv"
+
 	"raf/internal/lib"
 	"raf/internal/term"
 )
 
 // theme is the colors around the papers: the background, text, dim
-// text, frame, selection. Tiers, chips, marks and effects keep their own
+// text, frame, selection. Tiers, chips and marks keep their own
 // 24-bit colors in every theme.
 type theme struct {
 	bg, text, dim, border, sel, mark, red, yellow term.Color
@@ -60,4 +62,55 @@ func paint(lines []term.Line) {
 			}
 		}
 	}
+}
+
+// tierColors are WoW's item quality colors. Common is the terminal's
+// own text color, so it reads on light themes too.
+var tierColors = map[lib.Tier]term.Color{
+	lib.Poor:      term.Hex("#9d9d9d"),
+	lib.Common:    0,
+	lib.Uncommon:  term.Hex("#1eff00"),
+	lib.Rare:      term.Hex("#0070dd"),
+	lib.Epic:      term.Hex("#a335ee"),
+	lib.Legendary: term.Hex("#ff8000"),
+}
+
+// The warm card-table palette: tag chips, stars, marks.
+var (
+	cLineage = term.Hex("#00ccff")
+	cGold    = term.Hex("#f3b958")
+	cTeal    = term.Hex("#4bc292")
+	cInk     = term.Hex("#1d2326") // dark text on chips
+	chipBGs  = []term.Color{
+		term.Hex("#fe5f55"), // red
+		term.Hex("#009dff"), // blue
+		cGold,
+		cTeal,
+		term.Hex("#8867a5"), // purple
+		term.Hex("#fda200"), // orange
+		term.Hex("#13afce"), // cyan
+		term.Hex("#e46d9f"), // pink
+	}
+)
+
+// chipColor gives each tag a steady color from the palette. Subtags take
+// their top tag's color, so a tree reads as one family.
+func chipColor(tag string) term.Color {
+	top := tag
+	for i, r := range tag {
+		if r == '/' {
+			top = tag[:i]
+			break
+		}
+	}
+	h := fnv.New32a()
+	h.Write([]byte(top))
+	return chipBGs[h.Sum32()%uint32(len(chipBGs))]
+}
+
+func (a *App) paperColor(p *lib.Paper) term.Color {
+	if a.cfg.RatingSystem.Numeric() {
+		return tierColors[lib.Common]
+	}
+	return tierColors[p.Tier]
 }

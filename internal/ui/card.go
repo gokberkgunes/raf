@@ -54,10 +54,9 @@ func (a *App) card(p *lib.Paper, w, rows int, words []string) []term.Line {
 	}
 
 	var body []term.Line
-	off := 0
+	titleStyle := term.Style{FG: a.paperColor(p), Bold: true}
 	for _, ln := range wrap(p.Title, iw) {
-		body = append(body, a.title(p, ln, sBold, off))
-		off += utf8.RuneCountInString(ln)
+		body = append(body, term.Text(ln, titleStyle))
 	}
 	var left, right term.Line
 	switch a.cfg.RatingSystem {
