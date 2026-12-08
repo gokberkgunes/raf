@@ -226,17 +226,17 @@ func TestFoil(t *testing.T) {
 
 func TestFire(t *testing.T) {
 	a := &App{fx: true, now: 10} // StreakFire 0: even no streak burns
-	a.statsLines(60, a.now, true)
+	a.statsLines(stats{}, 60, a.now, true)
 	if a.next != tick {
 		t.Errorf("opening: next %v", a.next)
 	}
 	a.next, a.now = 0, 10+fireFor
-	still := a.statsLines(60, 10, true)
+	still := a.statsLines(stats{}, 60, 10, true)
 	a.now += 5
-	if again := a.statsLines(60, 10, true); a.next != 0 || !reflect.DeepEqual(again, still) {
+	if again := a.statsLines(stats{}, 60, 10, true); a.next != 0 || !reflect.DeepEqual(again, still) {
 		t.Errorf("after the burn: next %v, still %v", a.next, reflect.DeepEqual(again, still))
 	}
-	if a.statsLines(60, math.Inf(-1), false); a.next != 0 {
+	if a.statsLines(stats{}, 60, math.Inf(-1), false); a.next != 0 {
 		t.Errorf("preview: next %v", a.next)
 	}
 }

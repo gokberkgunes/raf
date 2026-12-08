@@ -91,8 +91,7 @@ func (a *App) roll(n int, opened float64) int {
 }
 
 // statsLines draws the stats in w cells. full adds the tiers and tags.
-func (a *App) statsLines(w int, opened float64, full bool) []term.Line {
-	s := makeStats(a.papers, time.Now())
+func (a *App) statsLines(s stats, w int, opened float64, full bool) []term.Line {
 	n := func(x int) string { return fmt.Sprint(a.roll(x, opened)) }
 	gold := term.Style{FG: cGold, Bold: true}
 	var out []term.Line
@@ -255,7 +254,7 @@ func flames(w int, t float64) []term.Line {
 }
 
 func (v *statsView) Draw(a *App, w, h int) []term.Line {
-	return frame(w, h, w-2, term.Line{{Text: "stats", St: sBold}}, a.statsLines(w-2, v.opened, true), nil)
+	return frame(w, h, w-2, term.Line{{Text: "stats", St: sBold}}, a.statsLines(makeStats(a.papers, time.Now()), w-2, v.opened, true), nil)
 }
 
 func (v *statsView) Hints(a *App) []string { return []string{"h: back"} }
@@ -271,7 +270,8 @@ func (v *statsView) Key(a *App, k string) {
 // small in the preview.
 func statsItem(a *App) menuItem {
 	count := ""
-	if s := makeStats(a.papers, time.Now()); s.streak > 0 {
+	s := makeStats(a.papers, time.Now())
+	if s.streak > 0 {
 		count = fmt.Sprintf("%d days", s.streak)
 	}
 	return menuItem{
@@ -279,7 +279,7 @@ func statsItem(a *App) menuItem {
 		count: count,
 		do:    func(a *App) { a.push(&statsView{opened: a.now}) },
 		prev: func(a *App, w, rows int) []term.Line {
-			return a.statsLines(w, math.Inf(-1), false) // opened long ago: no roll, no burn
+			return a.statsLines(s, w, math.Inf(-1), false) // opened long ago: no roll, no burn
 		},
 	}
 }
