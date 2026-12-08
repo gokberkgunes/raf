@@ -30,7 +30,7 @@ is set.
 Screens:
 .TP
 .B Start page
-Reading, Unread, All, Starred, Tags, Inbox, Find, Stats, Import Zotero,
+Papers, Inbox, Starred, Tags, Find, Stats, Import Zotero,
 Edit config, Quit.
 The right side previews each one.
 .TP
@@ -38,7 +38,7 @@ The right side previews each one.
 Papers on the left: status, star, year, first author, title.
 The selected paper's card on the right, with its first page on top when
 the terminal shows sixel images (foot, xterm -ti vt340, wezterm).
-Last opened papers come first, then the last added.
+Papers shows the most recently added first and hides the Poor tier by default.
 .TP
 .B Tags
 The tag tree with counts.
@@ -200,7 +200,7 @@ mark a paper. Keys below act on all marked papers.
 .B r
 status: unread, reading, read, round and round.
 .TP
-.B s
+.B S
 star or unstar.
 .TP
 .B + -
@@ -264,8 +264,11 @@ clears / and ?.
 fetch: ask Crossref by the paper's DOI (or the one on its PDF) and fill in
 its title, authors, year, venue and abstract.
 .TP
-.B z
-sort: o last opened, a added, y year, t title, i tier (tier mode) or r score (stars and grade modes).
+.B z h
+show or hide Poor-tier papers in Papers. They start hidden in tier mode.
+.TP
+.B z (or s)
+Choose a sort order for this session: o last opened, a added, y year, t title, i tier (tier mode) or r score (stars and grade modes). In Inbox choose n for name, s for size or t for modification time (newest first, the Inbox default).
 .TP
 .B R
 rename: the name the paper's data makes, after its title or authors were
@@ -321,11 +324,6 @@ for dark felt, like a card table.
 Choose tier (WoW quality), stars (1 to 5 stars), or grade (1 to 5, with 5 highest).
 Stars and grade display the same stored score. Switching systems preserves the
 tier and score of each paper. The favorite bookmark is independent.
-.TP
-.B sort = opened
-how lists sort: opened, added, year, title, rating or tier. Both rating and tier sort by the active system.
-.B z
-changes it until raf quits.
 .TP
 .B clipboard = auto
 how

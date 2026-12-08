@@ -68,12 +68,15 @@ type App struct {
 	ft            *textIndex // pdf text for ?, made on the first ?
 	snipKey, snip string     // the last ? snippet shown on a card
 
-	inbox   []string          // new pdfs in the inbox folders
-	guesses map[string]*guess // what new pdfs are, by path
-	onKey   func(k string)    // gets the next key: the answer to a question asked
-	sortBy  byte              // how lists sort, picked with z: o, a, y, t, r, i
-	fetch   *fetchJob         // papers being asked of Crossref
-	msgAsk  bool              // the bottom line asks a question
+	inbox     []string          // new pdfs in the inbox folders
+	guesses   map[string]*guess // what new pdfs are, by path
+	onKey     func(k string)    // gets the next key: the answer to a question asked
+	sortBy    byte
+	showPoor  bool
+	inboxSort string
+	choices   []string
+	fetch     *fetchJob // papers being asked of Crossref
+	msgAsk    bool      // the bottom line asks a question
 
 	places map[string]viewer.Place       // where you are in each paper, by name
 	lights map[string][]viewer.Highlight // sioyek highlights, by name
@@ -174,6 +177,10 @@ func Run(args []string) error {
 			}
 			bottom = hintLine(hs)
 		}
+		visible := min(len(a.choices), h)
+		for i, choice := range a.choices[:visible] {
+			lines[h-visible+i] = term.Text(pad(" "+choice, a.t.W), term.Style{FG: term.RGB(210, 210, 210), BG: term.RGB(0, 0, 0)})
+		}
 		lines = append(lines, spread(bottom, right, a.t.W))
 		paint(lines)
 		a.placeImage(a.t.Draw(lines, cur.bg))
@@ -207,6 +214,7 @@ func Run(args []string) error {
 		a.msg, a.msgErr, a.msgAsk, a.juice.pop = "", false, false, 0
 		if f := a.onKey; f != nil && k != "ctrl-c" {
 			a.onKey = nil
+			a.choices = nil
 			f(k)
 			continue
 		}
@@ -318,7 +326,7 @@ func (a *App) conf() config.Config {
 		a.fail(err)
 		return a.cfg
 	}
-	if c.RatingSystem != a.cfg.RatingSystem || c.Sort != a.cfg.Sort {
+	if c.RatingSystem != a.cfg.RatingSystem {
 		a.gen++
 	}
 	a.cfg, a.cfgSeen = c, fi.ModTime()
@@ -331,6 +339,7 @@ func (a *App) scan() {
 	ps, errs := a.lib.Scan()
 	a.papers = ps
 	a.inbox = a.newPDFs()
+	a.sortInbox()
 	a.viewers()
 	a.gen++
 	switch {

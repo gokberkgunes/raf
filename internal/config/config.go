@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -31,7 +30,6 @@ type Config struct {
 	Effects      bool // card-game effects; false keeps everything still
 	RatingSystem RatingSystem
 	Theme        string   // terminal or table
-	Sort         string   // how lists sort: opened, added, year, title, rating, tier
 	Clipboard    string   // auto, wayland or x11
 	Library      string   // where pdf/, raf/ and md/ live; may start with ~/
 	Opener       string   // auto, or a command that gets the pdf path last
@@ -44,7 +42,7 @@ type Config struct {
 
 // Default settings.
 func Default() Config {
-	return Config{RatingSystem: Tier, Hints: true, Effects: true, Theme: "terminal", Sort: "opened", Clipboard: "auto", Library: "~/.local/share/raf", Opener: "auto",
+	return Config{RatingSystem: Tier, Hints: true, Effects: true, Theme: "terminal", Clipboard: "auto", Library: "~/.local/share/raf", Opener: "auto",
 		AddMode: "auto", StreakFire: 7, Inbox: []string{"$XDG_DOWNLOAD_DIR", "/tmp"}, Find: []string{"~", "/tmp"}}
 }
 
@@ -112,10 +110,7 @@ func Load(path string) (Config, error) {
 			}
 			c.RatingSystem = mode
 		case "sort":
-			if !slices.Contains([]string{"opened", "added", "year", "title", "rating", "tier"}, v) {
-				return c, bad(k)
-			}
-			c.Sort = v
+			continue // Ignore the retired setting in older config files.
 		case "clipboard":
 			if v != "auto" && v != "wayland" && v != "x11" {
 				return c, bad(k)

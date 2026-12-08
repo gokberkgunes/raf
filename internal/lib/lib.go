@@ -26,6 +26,11 @@ type Library struct {
 	Guess func(pdf string) Paper
 }
 
+func (p *Paper) stampAdded() {
+	p.Added = Today()
+	p.AddedTime = time.Now().Format("15:04:05.000000000")
+}
+
 // Today is the day stamped on new papers and opens. Tests change it.
 var Today = func() string { return time.Now().Format("2006-01-02") }
 
@@ -145,7 +150,7 @@ func (l *Library) Scan() ([]*Paper, []error) {
 	l.guess(news, pdfs)
 	for _, p := range news {
 		name := p.Name
-		p.Added = Today()
+		p.stampAdded()
 		p.Hash = hashes[name]
 		if p.Hash == "" {
 			if p.Hash, err = HashFile(pdfs[name]); err != nil {

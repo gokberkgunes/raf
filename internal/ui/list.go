@@ -83,14 +83,10 @@ func (v *listView) targets() []*lib.Paper {
 	return out
 }
 
-// sortKeys are the z keys of the config's sort words.
-var sortKeys = map[string]byte{"opened": 'o', "added": 'a', "year": 'y', "title": 't', "rating": 'r', "tier": 'i'}
-
-// order is how lists sort now: z's pick, else the config's.
 func (a *App) order() byte {
 	key := a.sortBy
 	if key == 0 {
-		key = sortKeys[a.cfg.Sort]
+		key = 'a'
 	}
 	if key == 'r' || key == 'i' {
 		if a.cfg.RatingSystem.Numeric() {
@@ -103,7 +99,7 @@ func (a *App) order() byte {
 
 // pick is the papers that pred keeps, that match the / query, and whose
 // pdfs hold every word of text. Sorted: most hits first when there is
-// text, then as z picked (added, year, title, rating, tier), then last
+// text, then by the selected order (added, year, title, rating, tier), then last
 // opened, then last added.
 func (a *App) pick(pred func(p *lib.Paper) bool, query, text string) []*lib.Paper {
 	ws := parseQuery(query)
@@ -130,6 +126,9 @@ func (a *App) pick(pred func(p *lib.Paper) bool, query, text string) []*lib.Pape
 		case 'a':
 			if x.Added != y.Added {
 				return x.Added > y.Added
+			}
+			if x.AddedTime != y.AddedTime {
+				return x.AddedTime > y.AddedTime
 			}
 		case 'y':
 			if x.Year != y.Year {
@@ -276,8 +275,8 @@ func (v *listView) Hints(a *App) []string {
 	if a.cfg.RatingSystem.Numeric() {
 		rating = "1-5: " + string(a.cfg.RatingSystem)
 	}
-	return []string{"l: open", "r: status", "s: star", "L: lineage", rating, "t: tags", "n: notes", "e: edit",
-		"/: filter", "?: full text", "z: sort", "f: fetch", "R: rename", "d: trash", "y: copy path", "c: cite", "p: paste"}
+	return []string{"l: open", "z: sort", "r: status", "S: star", "L: lineage", rating, "t: tags", "n: notes", "e: edit",
+		"/: filter", "?: full text", "f: fetch", "R: rename", "d: trash", "y: copy path", "c: cite", "p: paste"}
 }
 
 // typeQuery handles keys while typing after / or ?. The list filters live.
@@ -347,20 +346,8 @@ func (v *listView) Key(a *App, k string) {
 	case "p":
 		a.paste()
 		return
-	case "z":
-		key, label := "i", "tier"
-		if a.cfg.RatingSystem.Numeric() {
-			key, label = "r", string(a.cfg.RatingSystem)
-		}
-		a.prompt("sort by: o opened  a added  y year  t title  "+key+" "+label, func(k string) {
-			names := map[string]string{"o": "last opened", "a": "added", "y": "year", "t": "title", key: label}
-			if names[k] == "" {
-				return
-			}
-			a.sortBy = k[0]
-			a.gen++ // every list sorts again
-			a.say("sorted by %s", names[k])
-		})
+	case "s", "z":
+		a.paperSort(k, v.title == "papers")
 		return
 	}
 	if len(v.items) == 0 {
@@ -390,7 +377,7 @@ func (v *listView) Key(a *App, k string) {
 				a.cheer(ps)
 			}
 		}
-	case "s":
+	case "S":
 		on := false
 		for _, q := range ps {
 			on = on || !q.Star

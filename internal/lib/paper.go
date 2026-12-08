@@ -44,33 +44,34 @@ var Tiers = []Tier{Poor, Common, Uncommon, Rare, Epic, Legendary}
 
 // Paper is one paper: pdf/Name.pdf, raf/Name.raf and md/Name.md.
 type Paper struct {
-	Name     string // file name without extension: 2012-nepf-flow
-	PDF      string // path of the pdf; "" when it is gone
-	Hash     string // sha256 of the pdf, to find it again after a rename
-	Title    string
-	Authors  string // "Heidi M. Nepf; Marco Ghisalberti"
-	Year     string
-	Venue    string
-	DOI      string
-	Arxiv    string
-	Abstract string
-	Tags     []string
-	Status   Status
-	Tier     Tier
-	Rating   int // 0-5
-	Lineage  bool
-	Star     bool
-	Added    string   // 2026-11-30
-	Opened   []string // days opened, oldest first
-	Finished string
-	Err      error // the first bad line of the .raf
+	Name      string // file name without extension: 2012-nepf-flow
+	PDF       string // path of the pdf; "" when it is gone
+	Hash      string // sha256 of the pdf, to find it again after a rename
+	Title     string
+	Authors   string // "Heidi M. Nepf; Marco Ghisalberti"
+	Year      string
+	Venue     string
+	DOI       string
+	Arxiv     string
+	Abstract  string
+	Tags      []string
+	Status    Status
+	Tier      Tier
+	Rating    int // 0-5
+	Lineage   bool
+	Star      bool
+	Added     string   // 2026-11-30
+	AddedTime string   // local time of addition, when known
+	Opened    []string // days opened, oldest first
+	Finished  string
+	Err       error // the first bad line of the .raf
 
 	lines []string // the .raf as read, so edits keep comments and order
 }
 
 // Fields are the .raf keys, in the order a new file gets them.
 var Fields = []string{"hash", "title", "authors", "year", "venue", "doi", "arxiv",
-	"tags", "status", "tier", "rating", "star", "lineage", "added", "opened", "finished", "abstract"}
+	"tags", "status", "tier", "rating", "star", "lineage", "added", "added_time", "opened", "finished", "abstract"}
 
 // get is the .raf value of a key.
 func (p *Paper) get(k string) string {
@@ -105,6 +106,8 @@ func (p *Paper) get(k string) string {
 		return strconv.FormatBool(p.Star)
 	case "added":
 		return p.Added
+	case "added_time":
+		return p.AddedTime
 	case "opened":
 		return strings.Join(p.Opened, " ")
 	case "finished":
@@ -168,6 +171,8 @@ func (p *Paper) put(k, v string) error {
 		}
 	case "added":
 		p.Added = v
+	case "added_time":
+		p.AddedTime = v
 	case "opened":
 		p.Opened = strings.Fields(v)
 	case "finished":

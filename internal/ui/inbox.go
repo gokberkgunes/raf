@@ -232,7 +232,7 @@ func fileSize(f string) string {
 func (v *pickView) Hints(a *App) []string {
 	hs := []string{"a: add", "space: mark", "l: look"}
 	if v.inbox {
-		hs = append(hs, "i: ignore")
+		hs = append(hs, "z: sort", "i: ignore")
 	}
 	return append(hs, "h: back")
 }
@@ -256,6 +256,11 @@ func (v *pickView) Key(a *App, k string) {
 		return
 	}
 	switch k {
+	case "s", "z":
+		if v.inbox {
+			a.chooseInboxSort(k)
+		}
+		return
 	case "h", "left", "esc":
 		a.pop()
 		return

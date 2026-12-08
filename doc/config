@@ -7,9 +7,6 @@ effects = true
 theme = terminal
 # Rating system: tier (WoW quality), stars (1–5 stars), or grade (1–5).
 rating_system = tier
-# how lists sort: opened (last opened first), added, year, title, rating or
-# tier. z changes it until raf quits.
-sort = opened
 # where the pdf/, raf/ and md/ folders live.
 library = ~/.local/share/raf
 # how papers open. auto: sioyek if it runs, else zathura, else xdg-open.

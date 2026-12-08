@@ -88,7 +88,7 @@ func (l *Library) taken(name string) bool {
 func (l *Library) Add(p *Paper, src string, move bool) error {
 	p.Name = l.FreeName(FileName(p))
 	if p.Added == "" {
-		p.Added = Today()
+		p.stampAdded()
 	}
 	if src != "" {
 		if err := l.bring(p, src, move); err != nil {

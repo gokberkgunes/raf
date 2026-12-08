@@ -45,16 +45,15 @@ func listItem(a *App, label string, pred func(p *lib.Paper) bool) menuItem {
 	}
 }
 
-func isReading(p *lib.Paper) bool { return p.Status == lib.Reading }
-func isUnread(p *lib.Paper) bool  { return p.Status == lib.Unread }
+func (a *App) visiblePaper(p *lib.Paper) bool {
+	return a.showPoor || a.cfg.RatingSystem.Numeric() || p.Tier != lib.Poor
+}
 func isStarred(p *lib.Paper) bool { return p.Star }
-func anyPaper(p *lib.Paper) bool  { return true }
 
 func (v *menuView) items(a *App) []menuItem {
 	items := []menuItem{
-		listItem(a, "Reading", isReading),
-		listItem(a, "Unread", isUnread),
-		listItem(a, "All", anyPaper),
+		listItem(a, "Papers", a.visiblePaper),
+		inboxItem(a),
 		listItem(a, "Starred", isStarred),
 		{label: "Tags", count: strconv.Itoa(len(a.allTags())), do: func(a *App) { a.push(&tagsView{}) },
 			prev: func(a *App, w, rows int) []term.Line {
@@ -64,7 +63,7 @@ func (v *menuView) items(a *App) []menuItem {
 				return tagLines(tagTree(a.papers), w, rows)
 			}},
 	}
-	items = append(items, inboxItem(a), findItem(a), statsItem(a))
+	items = append(items, findItem(a), statsItem(a))
 	if a.zotDir != "" {
 		items = append(items, zoteroItem(a))
 	}
@@ -125,7 +124,11 @@ func (v *menuView) Draw(a *App, w, h int) []term.Line {
 }
 
 func (v *menuView) Hints(a *App) []string {
-	return []string{"j/k: move", "l: open", "/: filter", "?: full text", "p: paste", "ctrl-r: refresh", "q: quit"}
+	hs := []string{"j/k: move", "l: open"}
+	if v.c.sel <= 2 {
+		hs = append(hs, "z: sort")
+	}
+	return append(hs, "/: filter", "?: full text", "p: paste", "ctrl-r: refresh", "q: quit")
 }
 
 func (v *menuView) Key(a *App, k string) {
@@ -136,10 +139,17 @@ func (v *menuView) Key(a *App, k string) {
 	switch k {
 	case "enter", "l", "right":
 		items[v.c.sel].do(a)
+	case "s", "z":
+		switch items[v.c.sel].label {
+		case "Papers", "Starred":
+			a.paperSort(k, items[v.c.sel].label == "Papers")
+		case "Inbox":
+			a.chooseInboxSort(k)
+		}
 	case "p":
 		a.paste()
 	case "/", "?": // search every paper
-		l := newList(a, "all", anyPaper)
+		l := newList(a, "papers", a.visiblePaper)
 		a.push(l)
 		l.search(a, k[0])
 		if a.msgErr {
