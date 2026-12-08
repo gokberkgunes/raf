@@ -91,7 +91,7 @@ func inboxItem(a *App) menuItem {
 				return append([]term.Line{term.Text(" Nothing new.", sDim), nil}, inboxInfo(a)...)
 			}
 			var out []term.Line
-			for _, f := range a.inbox {
+			for _, f := range a.inbox[:min(rows, len(a.inbox))] {
 				out = append(out, spread(term.Text(" "+trunc(filepath.Base(f), w-11), term.Plain), term.Text(fileSize(f)+" ", sDim), w))
 			}
 			return out
