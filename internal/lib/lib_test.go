@@ -301,3 +301,26 @@ func TestLegacyHeirloom(t *testing.T) {
 		t.Fatalf("%+v", reloaded)
 	}
 }
+
+func TestAPA(t *testing.T) {
+	for _, c := range []struct {
+		p    Paper
+		want string
+	}{
+		{Paper{Title: "Flow and Transport in Regions with Aquatic Vegetation", Authors: "Heidi M. Nepf", Year: "2012",
+			Venue: "Annual Review of Fluid Mechanics", DOI: "10.1146/annurev-fluid-120710-101048"},
+			"Nepf, H. M. (2012). Flow and transport in regions with aquatic vegetation. Annual Review of Fluid Mechanics. https://doi.org/10.1146/annurev-fluid-120710-101048"},
+		{Paper{Title: "Importance of vegetation in the Danube: An approach", Authors: "Xu‐Feng Yan; Ludwig van Beethoven; Sean J Bennett", Year: "2020"},
+			"Yan, X.-F., van Beethoven, L., & Bennett, S. J. (2020). Importance of vegetation in the Danube: An approach."},
+		{Paper{Title: "Attention Is All You Need", Authors: "Vaswani, Ashish; Noam Shazeer et al.", Arxiv: "1706.03762"},
+			"Vaswani, A., & Shazeer, N. (n.d.). Attention is all you need. arXiv. https://doi.org/10.48550/arXiv.1706.03762"},
+		{Paper{Title: "RANS Models for Turbulent Flow: A Review?", Authors: "S.Y. Wang", Year: "1999"},
+			"Wang, S. Y. (1999). RANS models for turbulent flow: A review?"},
+		{Paper{Title: "Odor plumes: a flume study", Venue: "Marine Ecology"},
+			"Odor plumes: A flume study. (n.d.). Marine Ecology."},
+	} {
+		if got := APA(&c.p); got != c.want {
+			t.Errorf("got  %s\nwant %s", got, c.want)
+		}
+	}
+}

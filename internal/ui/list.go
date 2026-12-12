@@ -277,7 +277,7 @@ func (v *listView) Hints(a *App) []string {
 		rating = "1-5: " + string(a.cfg.RatingSystem)
 	}
 	return []string{"l: open", "r: status", "s: star", "L: lineage", rating, "t: tags", "n: notes", "e: edit",
-		"/: filter", "?: full text", "z: sort", "f: fetch", "R: rename", "d: trash", "y: copy path", "p: paste"}
+		"/: filter", "?: full text", "z: sort", "f: fetch", "R: rename", "d: trash", "y: copy path", "c: cite", "p: paste"}
 }
 
 // typeQuery handles keys while typing after / or ?. The list filters live.
@@ -498,6 +498,14 @@ func (v *listView) Key(a *App, k string) {
 				a.say("%s in the trash", what)
 			}
 		})
+	case "c":
+		if err := a.clipWrite(lib.APAList(ps)); err != nil {
+			a.fail(err)
+		} else if len(ps) == 1 {
+			a.say("copied APA: %s (%s)", p.FirstAuthor(), p.Year)
+		} else {
+			a.say("copied APA: %d references", len(ps))
+		}
 	case "y":
 		var paths []string
 		for _, q := range ps {
