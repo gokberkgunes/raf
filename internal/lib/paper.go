@@ -66,11 +66,13 @@ type Paper struct {
 	Finished  string
 	Err       error // the first bad line of the .raf
 
+	apa string // the apa line as read; raf writes it, never reads it
+
 	lines []string // the .raf as read, so edits keep comments and order
 }
 
 // Fields are the .raf keys, in the order a new file gets them.
-var Fields = []string{"hash", "title", "authors", "year", "venue", "doi", "arxiv",
+var Fields = []string{"hash", "title", "authors", "year", "venue", "doi", "arxiv", "apa",
 	"tags", "status", "tier", "rating", "star", "lineage", "added", "added_time", "opened", "finished", "abstract"}
 
 // get is the .raf value of a key.
@@ -92,6 +94,8 @@ func (p *Paper) get(k string) string {
 		return p.Arxiv
 	case "abstract":
 		return p.Abstract
+	case "apa":
+		return APA(p)
 	case "tags":
 		return strings.Join(p.Tags, ", ")
 	case "status":
@@ -137,6 +141,8 @@ func (p *Paper) put(k, v string) error {
 		p.Arxiv = v
 	case "abstract":
 		p.Abstract = v
+	case "apa":
+		p.apa = v
 	case "tags":
 		p.Tags = SplitTags(v)
 	case "status":
@@ -252,7 +258,10 @@ func keyValue(l string) (k, v string, ok bool) {
 // set writes the paper's value of k into the .raf lines: in place of the
 // first k line (later ones go), or at the end.
 func (p *Paper) set(k string) {
-	v := strings.Join(strings.Fields(p.get(k)), " ") // one line
+	v := oneLine(p.get(k))
+	if k == "apa" {
+		p.apa = v
+	}
 	line := k + " = " + v
 	if v == "" {
 		line = k + " ="
@@ -274,6 +283,12 @@ func (p *Paper) set(k string) {
 	}
 	p.lines = out
 }
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// StaleAPA reports whether the .raf's apa line is missing or no longer
+// matches the paper's other fields, as after an edit by hand.
+func (p *Paper) StaleAPA() bool { return p.apa != oneLine(APA(p)) }
 
 // SplitTags reads "a, b/c" into tags, without blanks or repeats.
 func SplitTags(s string) []string {

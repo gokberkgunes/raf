@@ -77,7 +77,7 @@ func TestEditKeepsLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	h, _ := HashFile(filepath.Join(l.PDFDir(), "x.pdf")) // given at the scan
-	want := "# my comment\ntitle = Old\nurl = https://example.com\ntier = legendary\nhash = " + h + "\ntags = flow/vegetation, review\n"
+	want := "# my comment\ntitle = Old\nurl = https://example.com\ntier = legendary\nhash = " + h + "\napa = Old. (n.d.).\ntags = flow/vegetation, review\n"
 	if got := read(t, l.RafPath("x")); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
@@ -263,7 +263,7 @@ func TestOldHashIsRedone(t *testing.T) {
 	if len(ps) != 1 || ps[0].Hash != h || len(h) != 32 {
 		t.Fatalf("got %+v", ps)
 	}
-	if got := read(t, l.RafPath("x")); got != "# mine\nhash = "+h+"\ntitle = X\n" {
+	if got := read(t, l.RafPath("x")); got != "# mine\nhash = "+h+"\ntitle = X\napa = X. (n.d.).\n" {
 		t.Errorf("raf: %q", got)
 	}
 }
@@ -322,5 +322,25 @@ func TestAPA(t *testing.T) {
 		if got := APA(&c.p); got != c.want {
 			t.Errorf("got  %s\nwant %s", got, c.want)
 		}
+	}
+}
+
+func TestAPALineFollowsTheFields(t *testing.T) {
+	l := newLib(t)
+	put(t, filepath.Join(l.PDFDir(), "x.pdf"), "%PDF")
+	put(t, l.RafPath("x"), "title = Flow\nauthors = Heidi M. Nepf\nyear = 2012\napa = stale\n")
+	p := scan(t, l)[0] // an old or hand-edited line is put right at the scan
+	if raf := read(t, l.RafPath("x")); !strings.Contains(raf, "\napa = Nepf, H. M. (2012). Flow.\n") {
+		t.Errorf("after scan:\n%s", raf)
+	}
+	p.Year = "2013"
+	if err := l.Save(p, "year"); err != nil {
+		t.Fatal(err)
+	}
+	if raf := read(t, l.RafPath("x")); !strings.Contains(raf, "\napa = Nepf, H. M. (2013). Flow.\n") {
+		t.Errorf("after save:\n%s", raf)
+	}
+	if p.StaleAPA() {
+		t.Error("stale after save")
 	}
 }

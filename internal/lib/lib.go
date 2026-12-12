@@ -175,6 +175,11 @@ func (l *Library) Scan() ([]*Paper, []error) {
 				errs = append(errs, err)
 			}
 		}
+		if p.StaleAPA() {
+			if err := l.Save(p, "apa"); err != nil {
+				errs = append(errs, err)
+			}
+		}
 		if p.Err != nil {
 			errs = append(errs, p.Err)
 		}
@@ -232,12 +237,13 @@ func (l *Library) rename(from, to string) error {
 }
 
 // Save writes the given keys of a paper to its .raf, keeping the other
-// lines as they are. A new .raf gets every key, so editing it shows what
+// lines as they are. The apa line is always written too. A new .raf gets every key, so editing it shows what
 // can be set.
 func (l *Library) Save(p *Paper, keys ...string) error {
 	if p.lines == nil {
 		keys = Fields
 	}
+	keys = append(keys, "apa") // it follows the other fields
 	for _, k := range keys {
 		p.set(k)
 	}
