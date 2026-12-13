@@ -9,9 +9,11 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
+
 	"raf/internal/lib"
 	"raf/internal/meta"
-	"raf/internal/term"
 )
 
 // guess is what raf knows of a new pdf: a guess from the pdf at once,
@@ -255,7 +257,7 @@ func (v *addView) Draw(a *App, w, h int) []term.Line {
 	}
 	var left []term.Line
 	row := func(k, val string, st term.Style) {
-		for i, ln := range wrap(val, lw-8) {
+		for i, ln := range widget.Wrap(val, lw-8) {
 			if i > 0 {
 				k = ""
 			}

@@ -2,18 +2,20 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gokberkgunes/belgi/term"
 
 	"raf/internal/config"
 	"raf/internal/lib"
 	"raf/internal/meta"
-	"raf/internal/term"
 	"raf/internal/viewer"
 	"raf/internal/zotero"
 )
@@ -86,7 +88,7 @@ type App struct {
 
 // Run starts the TUI. Pdfs given open the add screen, a folder the
 // picker.
-func Run(args []string) error {
+func Run(args []string) (err error) {
 	files, dir, err := checkArgs(args)
 	if err != nil {
 		return err
@@ -99,15 +101,20 @@ func Run(args []string) error {
 	if cfgDir == "" {
 		cfgDir = filepath.Join(home, ".config")
 	}
-	a := &App{cfgPath: filepath.Join(cfgDir, "raf", "config"),
-		notes: map[string]notesHead{}, recent: map[string]time.Time{}, guesses: map[string]*guess{}, addedFrom: map[string]bool{}}
+	a := &App{
+		cfgPath:   filepath.Join(cfgDir, "raf", "config"),
+		notes:     map[string]notesHead{},
+		recent:    map[string]time.Time{},
+		guesses:   map[string]*guess{},
+		addedFrom: map[string]bool{},
+	}
 	a.cfg, err = config.Load(a.cfgPath)
+	if err != nil {
+		return err // before the TUI starts, so it prints plainly
+	}
 	setTheme(a.cfg.Theme)
 	if fi, err := os.Stat(a.cfgPath); err == nil {
 		a.cfgSeen = fi.ModTime()
-	}
-	if err != nil {
-		return err // before the TUI starts, so it prints plainly
 	}
 	a.lib = &lib.Library{Root: expand(home, a.cfg.Library), Guess: func(pdf string) lib.Paper {
 		p, _ := meta.Guess(pdf)
@@ -119,10 +126,21 @@ func Run(args []string) error {
 	}
 
 	a.t, err = term.Open()
+	if errors.Is(err, term.ErrInterrupted) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	defer a.t.Close()
+	defer func() {
+		if errors.Is(err, term.ErrInterrupted) {
+			err = nil
+		}
+		err = errors.Join(err, a.t.Close())
+	}()
+	if err = a.t.Probe(); err != nil {
+		return err
+	}
 
 	a.views = []View{&menuView{}}
 	a.scan()
@@ -133,90 +151,75 @@ func Run(args []string) error {
 	case len(files) > 0:
 		a.push(newAdd(a, files))
 	}
+	return a.loop()
+}
+
+// loop redraws after each event. Only background work needs a timer.
+func (a *App) loop() error {
 	for !a.quit && len(a.views) > 0 {
-		c := a.conf()
+		a.conf()
 		a.busy = false
 		a.pollFetch()
-		h := a.t.H - 1
-		if l, ok := a.top().(lister); ok {
-			l.cur().n = 0 // set again by the draw, if it shows a list
+		w, h := a.t.Size()
+		lines := a.screen(w, h)
+		full, err := a.t.Draw(lines, cur.bg)
+		if err != nil {
+			return err
 		}
-		lines := a.top().Draw(a, a.t.W, h)
-		if len(lines) > h {
-			lines = lines[:h]
+		if err := a.placeImage(full); err != nil {
+			return err
 		}
-		for len(lines) < h {
-			lines = append(lines, nil)
-		}
-		st := sDim
-		switch {
-		case a.msgAsk:
-			st = term.Style{FG: cGold, Bold: true}
-		case a.msgErr:
-			st = sRed
-		}
-		bottom := term.Text(a.msg, st)
-		right := status(a, a.top())
-		if hv, ok := a.top().(hinter); ok && a.msg == "" && c.Hints {
-			hs := hv.Hints(a) // as many as fit, first ones first
-			for len(hs) > 1 && width(hintLine(hs))+width(right)+1 > a.t.W {
-				hs = hs[:len(hs)-1]
-			}
-			bottom = hintLine(hs)
-		}
-		visible := min(len(a.choices), h)
-		for i, choice := range a.choices[:visible] {
-			lines[h-visible+i] = term.Text(pad(" "+choice, a.t.W), term.Style{FG: term.RGB(210, 210, 210), BG: term.RGB(0, 0, 0)})
-		}
-		lines = append(lines, spread(bottom, right, a.t.W))
-		paint(lines)
-		a.placeImage(a.t.Draw(lines, cur.bg))
 
 		var wait time.Duration
 		if a.busy {
 			wait = time.Second / 20
 		}
-		k := a.t.Next(wait)
-		switch k {
-		case "", "tick":
-			continue
-		case "focus-in", "focus-out":
-			unfocused = k == "focus-out"
-			continue
-		}
-		if da, ok := strings.CutPrefix(k, "da:"); ok { // the terminal says what it can do
-			a.sixel = sixelIn(da)
-			continue
-		}
-		if c, ok := strings.CutPrefix(k, "cell:"); ok && a.t.CellW == 0 {
-			h, w, _ := strings.Cut(c, ";")
-			a.t.CellH, _ = strconv.Atoi(h)
-			a.t.CellW, _ = strconv.Atoi(w)
-			continue
-		}
-		a.msg, a.msgErr, a.msgAsk = "", false, false
-		if f := a.onKey; f != nil && k != "ctrl-c" {
-			a.onKey = nil
-			a.choices = nil
-			f(k)
-			continue
-		}
-		t, ok := a.top().(typer)
-		typing := ok && t.Typing()
-		switch {
-		case k == "ctrl-c", k == "q" && !typing:
+		ev, err := a.t.Next(wait)
+		if errors.Is(err, io.EOF) {
 			return nil
-		case k == "ctrl-r" && !typing:
-			a.scan()
-			a.startFind()
-			if !a.msgErr && a.onKey == nil {
-				a.say("%d papers", len(a.papers))
-			}
-		default:
-			a.top().Key(a, k)
+		}
+		if err != nil {
+			return err
+		}
+		switch ev.Kind {
+		case term.EventQuit:
+			return nil
+		case term.EventFocusIn, term.EventFocusOut:
+			unfocused = ev.Kind == term.EventFocusOut
+		case term.EventDeviceAttributes:
+			a.sixel = sixelIn(ev.Text)
+		case term.EventPaste:
+			a.pasteText(ev)
+		case term.EventKey:
+			a.key(ev.Text)
 		}
 	}
 	return nil
+}
+
+// key gives pending questions priority over shortcuts and view bindings.
+func (a *App) key(k string) {
+	a.msg, a.msgErr, a.msgAsk = "", false, false
+	if f := a.onKey; f != nil && k != "ctrl-c" {
+		a.onKey = nil
+		a.choices = nil
+		f(k)
+		return
+	}
+	t, ok := a.top().(typer)
+	typing := ok && t.Typing()
+	switch {
+	case k == "ctrl-c", k == "q" && !typing:
+		a.quit = true
+	case k == "ctrl-r" && !typing:
+		a.scan()
+		a.startFind()
+		if !a.msgErr && a.onKey == nil {
+			a.say("%d papers", len(a.papers))
+		}
+	default:
+		a.top().Key(a, k)
+	}
 }
 
 // homeDir is the home folder, or "".
@@ -353,7 +356,7 @@ func (a *App) edit(path string) {
 	}
 	cmd := exec.Command(args[0], append(args[1:], path)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := a.t.Suspend(cmd.Run); err != nil {
+	if err := a.t.Run(cmd); err != nil {
 		a.fail(fmt.Errorf("editor: %v", err))
 	}
 	a.scan()

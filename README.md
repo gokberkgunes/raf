@@ -13,7 +13,8 @@ raf: a shelf for papers
 - finds the papers scattered over your disk
 - shows page 1 on the card in sixel terminals (foot)
 - human designed, AI written
-- GPL, linux only, two go modules
+- terminal UI built with [belgi](https://github.com/gokberkgunes/belgi)
+- GPL, linux only
 
 ```
 make

@@ -7,8 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
+
 	"raf/internal/lib"
-	"raf/internal/term"
 )
 
 // menuView is the start page: the menu on the left, a live preview of
@@ -92,7 +94,7 @@ func inboxItem(a *App) menuItem {
 			}
 			var out []term.Line
 			for _, f := range a.inbox[:min(rows, len(a.inbox))] {
-				out = append(out, spread(term.Text(" "+trunc(filepath.Base(f), w-11), term.Plain), term.Text(fileSize(f)+" ", sDim), w))
+				out = append(out, widget.Spread(term.Text(" "+trunc(filepath.Base(f), w-11), term.Plain), term.Text(fileSize(f)+" ", sDim), w))
 			}
 			return out
 		},
@@ -113,10 +115,10 @@ func (v *menuView) Draw(a *App, w, h int) []term.Line {
 	lw := menuWidth(w)
 	rows := paneRows(h)
 	left := v.c.rows(len(items), rows, func(i int) term.Line {
-		return spread(term.Line{{Text: " " + items[i].label}}, term.Line{{Text: items[i].count + " ", St: sDim}}, lw)
+		return widget.Spread(term.Line{{Text: " " + items[i].label}}, term.Line{{Text: items[i].count + " ", St: sDim}}, lw)
 	})
 	right := []term.Line{}
-	if it := items[v.c.sel]; it.prev != nil {
+	if it := items[v.c.Index]; it.prev != nil {
 		right = it.prev(a, rightWidth(w, lw), rows)
 	}
 	title := term.Line{{Text: "raf", St: sBold}}
@@ -125,7 +127,7 @@ func (v *menuView) Draw(a *App, w, h int) []term.Line {
 
 func (v *menuView) Hints(a *App) []string {
 	hs := []string{"j/k: move", "l: open"}
-	if v.c.sel <= 2 {
+	if v.c.Index <= 2 {
 		hs = append(hs, "z: sort")
 	}
 	return append(hs, "/: filter", "?: full text", "p: paste", "ctrl-r: refresh", "q: quit")
@@ -133,16 +135,16 @@ func (v *menuView) Hints(a *App) []string {
 
 func (v *menuView) Key(a *App, k string) {
 	items := v.items(a)
-	if v.c.move(k, len(items), page(a)) {
+	if v.c.Move(k, len(items), page(a)) {
 		return
 	}
 	switch k {
 	case "enter", "l", "right":
-		items[v.c.sel].do(a)
+		items[v.c.Index].do(a)
 	case "s", "z":
-		switch items[v.c.sel].label {
+		switch items[v.c.Index].label {
 		case "Papers", "Starred":
-			a.paperSort(k, items[v.c.sel].label == "Papers")
+			a.paperSort(k, items[v.c.Index].label == "Papers")
 		case "Inbox":
 			a.chooseInboxSort(k)
 		}

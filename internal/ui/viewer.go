@@ -8,8 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
+
 	"raf/internal/lib"
-	"raf/internal/term"
 	"raf/internal/viewer"
 )
 
@@ -108,7 +110,7 @@ func (a *App) lightLines(p *lib.Paper, w int) []term.Line {
 	}
 	out := []term.Line{nil, term.Text(" highlights", sBold)}
 	for _, h := range hs {
-		for i, ln := range wrap(h.Text, w-4) {
+		for i, ln := range widget.Wrap(h.Text, w-4) {
 			mark := "   "
 			if i == 0 {
 				mark = " > "
@@ -116,7 +118,7 @@ func (a *App) lightLines(p *lib.Paper, w int) []term.Line {
 			out = append(out, term.Line{{Text: mark, St: term.Style{FG: cGold}}, {Text: ln}})
 		}
 		out = append(out, term.Text(fmt.Sprintf("   p. %d", h.Page), sDim))
-		for _, ln := range wrap(h.Note, w-4) {
+		for _, ln := range widget.Wrap(h.Note, w-4) {
 			out = append(out, term.Text("   "+ln, term.Plain))
 		}
 	}

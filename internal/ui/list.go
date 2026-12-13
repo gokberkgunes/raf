@@ -7,9 +7,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
+
 	"raf/internal/config"
 	"raf/internal/lib"
-	"raf/internal/term"
 )
 
 // listView is a list of papers on the left and the selected one's card
@@ -40,19 +42,19 @@ func (v *listView) Typing() bool { return v.typing != 0 }
 // is still listed; if not, on the same row.
 func (v *listView) refresh(a *App) {
 	keep := ""
-	if v.c.sel < len(v.items) {
-		keep = v.items[v.c.sel].Name
+	if v.c.Index < len(v.items) {
+		keep = v.items[v.c.Index].Name
 	}
 	v.items = a.pick(v.pred, v.query, v.text)
 	if v.typing != 0 {
-		v.c.sel, keep = 0, "" // while typing, the best match is on top
+		v.c.Index, keep = 0, "" // while typing, the best match is on top
 	}
 	if a.ft != nil {
 		v.tver = a.ft.ver.Load()
 	}
 	for i, p := range v.items {
 		if p.Name == keep {
-			v.c.sel = i
+			v.c.Index = i
 		}
 	}
 	listed := map[string]bool{}
@@ -77,8 +79,8 @@ func (v *listView) targets() []*lib.Paper {
 			out = append(out, p)
 		}
 	}
-	if len(out) == 0 && v.c.sel < len(v.items) {
-		out = append(out, v.items[v.c.sel])
+	if len(out) == 0 && v.c.Index < len(v.items) {
+		out = append(out, v.items[v.c.Index])
 	}
 	return out
 }
@@ -179,9 +181,9 @@ func (a *App) paperLine(p *lib.Paper, w int, marked bool) term.Line {
 	}
 	pl, ok := a.places[p.Name]
 	if !ok || p.Status != lib.Reading || w < 40 {
-		return append(l, term.Seg{Text: trunc(p.Title, w-width(l)), St: term.Style{FG: a.paperColor(p)}})
+		return append(l, term.Seg{Text: trunc(p.Title, w-widget.Width(l)), St: term.Style{FG: a.paperColor(p)}})
 	}
-	l = append(l, term.Seg{Text: pad(p.Title, w-width(l)-6), St: term.Style{FG: a.paperColor(p)}})
+	l = append(l, term.Seg{Text: pad(p.Title, w-widget.Width(l)-6), St: term.Style{FG: a.paperColor(p)}})
 	return append(append(l, term.Seg{Text: " "}), progress(pl.At, 5)...)
 }
 
@@ -237,7 +239,7 @@ func (v *listView) Draw(a *App, w, h int) []term.Line {
 	left := v.c.rows(len(v.items), rows, func(i int) term.Line {
 		return a.paperLine(v.items[i], lw, v.marks[v.items[i].Name])
 	})
-	right := a.thumbCard(v.items[v.c.sel], rightWidth(w, lw), rows, strings.Fields(searchable(v.text)), 1, lw+2)
+	right := a.thumbCard(v.items[v.c.Index], rightWidth(w, lw), rows, strings.Fields(searchable(v.text)), 1, lw+2)
 	return frame(w, h, lw, title, left, right)
 }
 
@@ -308,7 +310,7 @@ func (v *listView) Key(a *App, k string) {
 		v.typeQuery(a, k)
 		return
 	}
-	if v.c.move(k, len(v.items), page(a)) {
+	if v.c.Move(k, len(v.items), page(a)) {
 		return
 	}
 	switch k {
@@ -336,7 +338,7 @@ func (v *listView) Key(a *App, k string) {
 	if len(v.items) == 0 {
 		return
 	}
-	p := v.items[v.c.sel]
+	p := v.items[v.c.Index]
 	ps := v.targets()
 	switch k {
 	case "l", "right", "enter":
@@ -347,8 +349,8 @@ func (v *listView) Key(a *App, k string) {
 		} else {
 			v.marks[p.Name] = true
 		}
-		v.c.sel++
-		v.c.fix(len(v.items), page(a))
+		v.c.Index++
+		v.c.Visible(len(v.items), page(a))
 	case "r":
 		next := p.Status.Next()
 		for _, q := range ps {

@@ -8,9 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gokberkgunes/belgi/term"
+
 	"raf/internal/config"
 	"raf/internal/lib"
-	"raf/internal/term"
 )
 
 // stats are the numbers of the Stats page.

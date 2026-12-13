@@ -5,8 +5,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
+
 	"raf/internal/lib"
-	"raf/internal/term"
 )
 
 // tagRow is one tag of the tree. tag "" is the papers with no tags.
@@ -68,7 +70,7 @@ func tagLine(r tagRow, w int) term.Line {
 		st = term.Style{FG: chipColor(r.tag), Bold: r.depth == 0}
 	}
 	left := term.Line{{Text: " " + strings.Repeat("  ", r.depth)}, {Text: name, St: st}}
-	return spread(left, term.Line{{Text: strconv.Itoa(r.n) + " ", St: sDim}}, w)
+	return widget.Spread(left, term.Line{{Text: strconv.Itoa(r.n) + " ", St: sDim}}, w)
 }
 
 func tagLines(rows []tagRow, w, h int) []term.Line {
@@ -111,7 +113,7 @@ func (v *tagsView) Draw(a *App, w, h int) []term.Line {
 		return frame(w, h, lw, title, []term.Line{term.Text(" no papers", sDim)}, []term.Line{})
 	}
 	left := v.c.rows(len(v.rows), rows, func(i int) term.Line { return tagLine(v.rows[i], lw) })
-	right := a.paperRows(a.pick(tagPred(v.rows[v.c.sel].tag), "", ""), rightWidth(w, lw), rows)
+	right := a.paperRows(a.pick(tagPred(v.rows[v.c.Index].tag), "", ""), rightWidth(w, lw), rows)
 	return frame(w, h, lw, title, left, right)
 }
 
@@ -120,15 +122,15 @@ func (v *tagsView) Hints(a *App) []string {
 }
 
 func (v *tagsView) Key(a *App, k string) {
-	if v.c.move(k, len(v.rows), page(a)) {
+	if v.c.Move(k, len(v.rows), page(a)) {
 		return
 	}
 	switch k {
 	case "h", "left", "esc":
 		a.pop()
 	case "l", "right", "enter":
-		if v.c.sel < len(v.rows) {
-			t := v.rows[v.c.sel].tag
+		if v.c.Index < len(v.rows) {
+			t := v.rows[v.c.Index].tag
 			name := "#" + t
 			if t == "" {
 				name = "untagged"

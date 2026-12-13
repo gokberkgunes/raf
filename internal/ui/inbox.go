@@ -11,10 +11,12 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
+
 	"raf/internal/config"
 	"raf/internal/lib"
 	"raf/internal/meta"
-	"raf/internal/term"
 )
 
 // downloadDir is the XDG download folder: $XDG_DOWNLOAD_DIR, else the one
@@ -200,9 +202,9 @@ func (v *pickView) Draw(a *App, w, h int) []term.Line {
 		if v.marks[f] {
 			mark.St.BG = cMark
 		}
-		return spread(term.Line{mark, {Text: " " + trunc(v.show(f), lw-12)}}, term.Text(fileSize(f)+" ", sDim), lw)
+		return widget.Spread(term.Line{mark, {Text: " " + trunc(v.show(f), lw-12)}}, term.Text(fileSize(f)+" ", sDim), lw)
 	})
-	g := a.guessOf(v.list[v.c.sel])
+	g := a.guessOf(v.list[v.c.Index])
 	g.poll(a)
 	right := a.card(g.p, rightWidth(w, lw), rows, nil)
 	if g.fetch != nil {
@@ -245,14 +247,14 @@ func (v *pickView) targets() []string {
 			out = append(out, f)
 		}
 	}
-	if len(out) == 0 && v.c.sel < len(v.list) {
-		out = append(out, v.list[v.c.sel])
+	if len(out) == 0 && v.c.Index < len(v.list) {
+		out = append(out, v.list[v.c.Index])
 	}
 	return out
 }
 
 func (v *pickView) Key(a *App, k string) {
-	if v.c.move(k, len(v.list), page(a)) {
+	if v.c.Move(k, len(v.list), page(a)) {
 		return
 	}
 	switch k {
@@ -268,15 +270,15 @@ func (v *pickView) Key(a *App, k string) {
 	if len(v.list) == 0 {
 		return
 	}
-	f := v.list[v.c.sel]
+	f := v.list[v.c.Index]
 	switch k {
 	case " ":
 		v.marks[f] = !v.marks[f]
 		if !v.marks[f] {
 			delete(v.marks, f)
 		}
-		v.c.sel++
-		v.c.fix(len(v.list), page(a))
+		v.c.Index++
+		v.c.Visible(len(v.list), page(a))
 	case "a", "enter":
 		fs := v.targets()
 		v.marks = map[string]bool{}

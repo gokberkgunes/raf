@@ -13,9 +13,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gokberkgunes/belgi/term"
+
 	"raf/internal/lib"
 	"raf/internal/sixel"
-	"raf/internal/term"
 )
 
 // thumbs are pdfs' first pages as sixel images, made in the background a
@@ -87,7 +88,7 @@ func (x *thumbs) make(key, pdf string, pw, ph int) {
 // the card starts on the screen. Until the image is made, its place
 // stays blank, so the card does not jump.
 func (a *App) thumbCard(p *lib.Paper, w, rows int, words []string, row, col int) []term.Line {
-	cw, ch := a.t.CellW, a.t.CellH
+	cw, ch := a.t.CellSize()
 	if !a.sixel || cw == 0 || ch == 0 || p.PDF == "" || p.Hash == "" || rows < 16 || w < 20 {
 		return a.card(p, w, rows, words)
 	}
@@ -108,19 +109,22 @@ func (a *App) thumbCard(p *lib.Paper, w, rows int, words []string, row, col int)
 // placeImage puts the image this frame wants on the screen. An image that
 // is no longer wanted, or moved, is rubbed out first: the next frame
 // writes its cells again, then draws the new one.
-func (a *App) placeImage(full bool) {
+func (a *App) placeImage(full bool) error {
 	w := a.want
 	a.want = nil
 	if old := a.img; old != nil && (w == nil || w.key != old.key || w.row != old.row || w.col != old.col) {
-		a.t.Forget(old.row, old.col, old.h, old.w)
+		a.t.Invalidate(old.row, old.col, old.h, old.w)
 		a.img = nil
-		a.busy = true // redraw the cells invalidated by Forget
-		return
+		a.busy = true // redraw the cells invalidated by Invalidate
+		return nil
 	}
 	if w != nil && (a.img == nil || full) {
-		a.t.Image(w.row, w.col, w.data)
+		if err := a.t.DrawSixel(w.row, w.col, w.data); err != nil {
+			return err
+		}
 		a.img = w
 	}
+	return nil
 }
 
 // pixelWidth is a sixel image's width, from its "1;1;W;H header.

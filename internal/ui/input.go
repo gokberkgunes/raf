@@ -6,7 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"raf/internal/term"
+	"github.com/gokberkgunes/belgi/term"
 )
 
 // inputView asks for one line of text. With words, it completes the word
@@ -118,4 +118,32 @@ func (v *inputView) complete() {
 		common = append(common, []rune(", ")...)
 	}
 	v.text = append(v.text[:start:start], common...)
+}
+
+// pasteText inserts a bracketed paste once, without interpreting keys or
+// answering a pending question. All of raf's text fields are single-line.
+func (a *App) pasteText(ev term.Event) {
+	if a.onKey != nil {
+		return
+	}
+	text := term.Clean(strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "\t", " ").Replace(ev.Text))
+	switch v := a.top().(type) {
+	case *inputView:
+		v.text = append(v.text, []rune(text)...)
+	case *listView:
+		switch v.typing {
+		case '/':
+			v.query += text
+		case '?':
+			v.text += text
+		default:
+			return
+		}
+		v.refresh(a)
+	default:
+		return
+	}
+	if ev.Lossy {
+		a.say("Some pasted text was lost")
+	}
 }

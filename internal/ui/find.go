@@ -10,11 +10,13 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
+
 	"raf/internal/config"
 	"raf/internal/find"
 	"raf/internal/lib"
 	"raf/internal/meta"
-	"raf/internal/term"
 )
 
 // finder looks through the [find] folders in the background: first the
@@ -292,7 +294,7 @@ func findLine(r findRow, w int, marked bool) term.Line {
 		if r.likely > 0 {
 			right = append(term.Line{{Text: fmt.Sprintf("%d", r.likely), St: term.Style{FG: cGold, Bold: true}}, {Text: " / ", St: sDim}}, right...)
 		}
-		return spread(term.Line{mark, {Text: " " + trunc(r.name+"/", w-width(right)-3), St: sBold}}, right, w)
+		return widget.Spread(term.Line{mark, {Text: " " + trunc(r.name+"/", w-widget.Width(right)-3), St: sBold}}, right, w)
 	}
 	dot := term.Seg{Text: "  "}
 	if r.f.Likely {
@@ -302,7 +304,7 @@ func findLine(r findRow, w int, marked bool) term.Line {
 	if r.f.Pages > 0 {
 		pages = fmt.Sprintf("%d p ", r.f.Pages)
 	}
-	return spread(term.Line{mark, dot, {Text: trunc(r.name, w-12)}}, term.Text(pages, sDim), w)
+	return widget.Spread(term.Line{mark, dot, {Text: trunc(r.name, w-12)}}, term.Text(pages, sDim), w)
 }
 
 // findItem is the start page item of Find.
@@ -368,7 +370,7 @@ func (v *findView) Draw(a *App, w, h int) []term.Line {
 	left := v.c.rows(len(v.rows), rows, func(i int) term.Line {
 		return findLine(v.rows[i], lw, v.marks[v.rows[i].path])
 	})
-	r := v.rows[v.c.sel]
+	r := v.rows[v.c.Index]
 	var right []term.Line
 	if r.dir {
 		for _, s := range findRows(nil, r.path, a.found()) {
@@ -394,14 +396,14 @@ func (v *findView) targets() []findRow {
 			out = append(out, r)
 		}
 	}
-	if len(out) == 0 && v.c.sel < len(v.rows) {
-		out = append(out, v.rows[v.c.sel])
+	if len(out) == 0 && v.c.Index < len(v.rows) {
+		out = append(out, v.rows[v.c.Index])
 	}
 	return out
 }
 
 func (v *findView) Key(a *App, k string) {
-	if v.c.move(k, len(v.rows), page(a)) {
+	if v.c.Move(k, len(v.rows), page(a)) {
 		return
 	}
 	switch k {
@@ -409,10 +411,10 @@ func (v *findView) Key(a *App, k string) {
 		a.pop()
 		return
 	}
-	if v.c.sel >= len(v.rows) {
+	if v.c.Index >= len(v.rows) {
 		return
 	}
-	r := v.rows[v.c.sel]
+	r := v.rows[v.c.Index]
 	switch k {
 	case "l", "right", "enter":
 		if r.dir {
@@ -425,8 +427,8 @@ func (v *findView) Key(a *App, k string) {
 		if !v.marks[r.path] {
 			delete(v.marks, r.path)
 		}
-		v.c.sel++
-		v.c.fix(len(v.rows), page(a))
+		v.c.Index++
+		v.c.Visible(len(v.rows), page(a))
 	case "a":
 		// Pdfs as they are; a folder gives the papers in it.
 		var files []string

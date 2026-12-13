@@ -7,11 +7,12 @@ import (
 	"os"
 	"strings"
 	"time"
-	"unicode/utf8"
+
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
 
 	"raf/internal/config"
 	"raf/internal/lib"
-	"raf/internal/term"
 )
 
 // notesHead is the start of a notes file, kept until the file changes.
@@ -55,7 +56,7 @@ func (a *App) card(p *lib.Paper, w, rows int, words []string) []term.Line {
 
 	var body []term.Line
 	titleStyle := term.Style{FG: a.paperColor(p), Bold: true}
-	for _, ln := range wrap(p.Title, iw) {
+	for _, ln := range widget.Wrap(p.Title, iw) {
 		body = append(body, term.Text(ln, titleStyle))
 	}
 	var left, right term.Line
@@ -75,12 +76,12 @@ func (a *App) card(p *lib.Paper, w, rows int, words []string) []term.Line {
 	if p.Star {
 		right = append(term.Line{{Text: "★ ", St: term.Style{FG: cGold, Bold: true}}}, right...)
 	}
-	body = append(body, spread(left, right, iw), nil)
-	for _, ln := range wrap(p.Authors, iw) {
+	body = append(body, widget.Spread(left, right, iw), nil)
+	for _, ln := range widget.Wrap(p.Authors, iw) {
 		body = append(body, term.Text(ln, term.Plain))
 	}
 	meta := strings.Join(nonEmpty(p.Year, p.Venue), " · ")
-	for _, ln := range wrap(meta, iw) {
+	for _, ln := range widget.Wrap(meta, iw) {
 		body = append(body, term.Text(ln, sDim))
 	}
 	if len(p.Tags) > 0 {
@@ -95,7 +96,7 @@ func (a *App) card(p *lib.Paper, w, rows int, words []string) []term.Line {
 	out := []term.Line{term.Text("╭"+strings.Repeat("─", w-2)+"╮", edge)}
 	for _, l := range body {
 		row := term.Line{{Text: "│ ", St: edge}}
-		row = append(row, fit(l, iw)...)
+		row = append(row, widget.Fit(l, iw)...)
 		out = append(out, append(row, term.Seg{Text: " │", St: edge}))
 	}
 	out = append(out, term.Text("╰"+strings.Repeat("─", w-2)+"╯", edge))
@@ -109,14 +110,14 @@ func (a *App) card(p *lib.Paper, w, rows int, words []string) []term.Line {
 	if s := a.snippet(p, words); len(words) > 0 && s != "" {
 		out = append(out, nil, term.Line{{Text: " found", St: sBold},
 			{Text: fmt.Sprintf(" %d times", a.hits(p, words)), St: sDim}})
-		for _, ln := range wrap(s, w-2) {
+		for _, ln := range widget.Wrap(s, w-2) {
 			out = append(out, append(term.Line{{Text: " "}}, highlight(ln, words)...))
 		}
 	}
 	if notes := a.notesOf(p); len(notes) > 0 {
 		out = append(out, nil, term.Text(" notes", sBold))
 		for _, n := range notes {
-			for _, ln := range wrap(n, w-2) {
+			for _, ln := range widget.Wrap(n, w-2) {
 				out = append(out, term.Text(" "+ln, term.Plain))
 			}
 		}
@@ -124,7 +125,7 @@ func (a *App) card(p *lib.Paper, w, rows int, words []string) []term.Line {
 	out = append(out, a.lightLines(p, w)...)
 	if p.Abstract != "" {
 		out = append(out, nil, term.Text(" abstract", sBold))
-		for _, ln := range wrap(p.Abstract, w-2) {
+		for _, ln := range widget.Wrap(p.Abstract, w-2) {
 			out = append(out, term.Text(" "+ln, sDim))
 		}
 	}
@@ -186,7 +187,7 @@ func chipsOf(labels, tags []string, w int) []term.Line {
 	var l term.Line
 	for i, t := range tags {
 		c := " " + trunc(labels[i], w-2) + " "
-		if len(l) > 0 && width(l)+1+term.Width(c) > w {
+		if len(l) > 0 && widget.Width(l)+1+term.Width(c) > w {
 			out = append(out, l)
 			l = nil
 		}
@@ -217,43 +218,6 @@ func nonEmpty(ss ...string) []string {
 		if s != "" {
 			out = append(out, s)
 		}
-	}
-	return out
-}
-
-// wrap breaks text into lines of at most w cells, at spaces when it can.
-func wrap(s string, w int) []string {
-	if w < 1 {
-		return nil
-	}
-	var out []string
-	line := ""
-	for _, word := range strings.Fields(s) {
-		for term.Width(word) > w { // a word longer than a line
-			if line != "" {
-				out = append(out, line)
-				line = ""
-			}
-			cut := term.Cut(word, w)
-			if cut == "" { // a wide char on a 1-cell line
-				_, n := utf8.DecodeRuneInString(word)
-				cut = word[:n]
-			}
-			out = append(out, cut)
-			word = word[len(cut):]
-		}
-		switch {
-		case line == "":
-			line = word
-		case term.Width(line)+1+term.Width(word) <= w:
-			line += " " + word
-		default:
-			out = append(out, line)
-			line = word
-		}
-	}
-	if line != "" {
-		out = append(out, line)
 	}
 	return out
 }

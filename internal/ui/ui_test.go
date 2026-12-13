@@ -8,23 +8,25 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
+
 	"raf/internal/config"
 	"raf/internal/find"
 	"raf/internal/lib"
-	"raf/internal/term"
 	"raf/internal/viewer"
 )
 
 func TestWrap(t *testing.T) {
-	got := wrap("Flow and Transport in Regions with Aquatic Vegetation", 20)
+	got := widget.Wrap("Flow and Transport in Regions with Aquatic Vegetation", 20)
 	want := []string{"Flow and Transport", "in Regions with", "Aquatic Vegetation"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q", got)
 	}
-	if got := wrap("abcdefghij", 4); !reflect.DeepEqual(got, []string{"abcd", "efgh", "ij"}) {
+	if got := widget.Wrap("abcdefghij", 4); !reflect.DeepEqual(got, []string{"abcd", "efgh", "ij"}) {
 		t.Errorf("long word: %q", got)
 	}
-	if got := wrap("日本", 1); len(got) != 2 {
+	if got := widget.Wrap("日本", 1); len(got) != 2 {
 		t.Errorf("wide on narrow: %q", got)
 	}
 }
@@ -212,7 +214,7 @@ func TestSixelBits(t *testing.T) {
 }
 
 func TestSwitchRatingSystem(t *testing.T) {
-	a := &App{cfg: config.Default(), t: &term.Term{H: 24}, lib: &lib.Library{Root: t.TempDir()}}
+	a := &App{cfg: config.Default(), t: &term.Term{}, lib: &lib.Library{Root: t.TempDir()}}
 	if err := a.lib.Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +244,7 @@ func TestSwitchRatingSystem(t *testing.T) {
 }
 
 func TestLineageControls(t *testing.T) {
-	a := &App{cfg: config.Default(), t: &term.Term{H: 24}, lib: &lib.Library{Root: t.TempDir()}}
+	a := &App{cfg: config.Default(), t: &term.Term{}, lib: &lib.Library{Root: t.TempDir()}}
 	if err := a.lib.Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -320,6 +322,87 @@ func TestStatsShowsFinalCounts(t *testing.T) {
 	for _, want := range []string{"9 days", "4 this week", "12 this month", "83 this year", strings.Repeat("▰", 30) + " 37"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("missing %q on first draw", want)
+		}
+	}
+}
+
+func TestBracketedPaste(t *testing.T) {
+	field := &inputView{text: []rune("tag, ")}
+	a := &App{views: []View{field}}
+	a.pasteText(term.Event{Kind: term.EventPaste, Text: "q\r\n日本"})
+	if got := string(field.text); got != "tag, q 日本" {
+		t.Fatalf("field %q", got)
+	}
+	a.askYN("confirm", func(bool) { t.Fatal("paste answered a question") })
+	a.pasteText(term.Event{Kind: term.EventPaste, Text: "y"})
+	if a.onKey == nil || string(field.text) != "tag, q 日本" {
+		t.Fatal("paste changed a pending prompt")
+	}
+}
+
+func TestPasteFilter(t *testing.T) {
+	a := &App{
+		cfg:    config.Default(),
+		lib:    &lib.Library{Root: t.TempDir()},
+		notes:  map[string]notesHead{},
+		papers: []*lib.Paper{{Name: "a", Title: "Quartz"}, {Name: "b", Title: "Water"}},
+	}
+	v := newList(a, "papers", a.visiblePaper)
+	a.push(v)
+	ev := term.Event{Kind: term.EventPaste, Text: "quartz"}
+	a.pasteText(ev)
+	if v.query != "" {
+		t.Fatal("paste started a search")
+	}
+	v.typing = '/'
+	a.pasteText(ev)
+	if v.query != "quartz" || len(v.items) != 1 || v.items[0].Title != "Quartz" {
+		t.Fatalf("filter %q returned %v", v.query, v.items)
+	}
+}
+
+func TestQuitKeyContext(t *testing.T) {
+	field := &inputView{}
+	a := &App{views: []View{&menuView{}, field}}
+	a.key("q")
+	if a.quit || string(field.text) != "q" {
+		t.Fatal("q should insert text while editing")
+	}
+	a.key("esc")
+	a.askYN("continue", func(yes bool) {
+		if yes {
+			t.Fatal("q confirmed the prompt")
+		}
+	})
+	a.key("q")
+	if a.quit || a.onKey != nil {
+		t.Fatal("q should dismiss the prompt")
+	}
+	a.key("q")
+	if !a.quit {
+		t.Fatal("q should quit from the menu")
+	}
+}
+
+func TestScreenResize(t *testing.T) {
+	a := &App{
+		views:   []View{&inputView{label: "Tags", text: []rune("日本")}},
+		choices: []string{"one", "two", "three"},
+		msg:     "Select",
+	}
+	for _, size := range [][2]int{{80, 24}, {8, 3}, {1, 1}, {40, 10}} {
+		w, h := size[0], size[1]
+		lines := a.screen(w, h)
+		if len(lines) != h {
+			t.Fatalf("%dx%d drew %d rows", w, h, len(lines))
+		}
+		for i, line := range lines {
+			if got := widget.Width(line); got > w {
+				t.Errorf("%dx%d row %d spans %d cells", w, h, i, got)
+			}
+		}
+		if got := lines[h-1]; len(got) == 0 || got[0].Text != term.Cut(a.msg, w) {
+			t.Errorf("%dx%d lost status line: %v", w, h, got)
 		}
 	}
 }

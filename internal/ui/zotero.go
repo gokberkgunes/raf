@@ -5,8 +5,9 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/gokberkgunes/belgi/term"
+
 	"raf/internal/lib"
-	"raf/internal/term"
 	"raf/internal/zotero"
 )
 

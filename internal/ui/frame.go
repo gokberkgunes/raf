@@ -4,12 +4,16 @@ import (
 	"fmt"
 	"strings"
 
-	"raf/internal/term"
+	"github.com/gokberkgunes/belgi/term"
+	"github.com/gokberkgunes/belgi/widget"
 )
 
 // cursor is a selection inside a scrolling list. n is the list length
 // at the last draw, for the counter on the bottom line.
-type cursor struct{ sel, top, n int }
+type cursor struct {
+	widget.Cursor
+	n int
+}
 
 // Suppress the selection bar while the terminal is unfocused.
 var unfocused bool
@@ -22,58 +26,16 @@ type hinter interface {
 	Hints(a *App) []string // "key: what" pairs
 }
 
-func (c *cursor) move(k string, n, h int) bool {
-	switch k {
-	case "j", "down":
-		c.sel++
-	case "k", "up":
-		c.sel--
-	case "g", "home":
-		c.sel = 0
-	case "G", "end":
-		c.sel = n - 1
-	case "ctrl-d", "pgdn":
-		c.sel += h / 2
-	case "ctrl-u", "pgup":
-		c.sel -= h / 2
-	default:
-		return false
-	}
-	c.fix(n, h)
-	return true
-}
-
-func (c *cursor) fix(n, h int) {
-	if c.sel >= n {
-		c.sel = n - 1
-	}
-	if c.sel < 0 {
-		c.sel = 0
-	}
-	if h < 1 {
-		h = 1
-	}
-	if c.sel < c.top {
-		c.top = c.sel
-	}
-	if c.sel >= c.top+h {
-		c.top = c.sel - h + 1
-	}
-	if c.top > 0 && c.top > n-h { // no empty rows under a list that fits
-		c.top = max(n-h, 0)
-	}
-}
-
 // rows draws the visible part of a list of n items, the cursor row with
 // the selection bar. line makes one item; only visible ones are made, so
 // off-screen rows need no formatting.
 func (c *cursor) rows(n, h int, line func(i int) term.Line) []term.Line {
 	c.n = n
-	c.fix(n, h)
+	start, end := c.Visible(n, h)
 	var out []term.Line
-	for i := c.top; i < n && i < c.top+h; i++ {
+	for i := start; i < end; i++ {
 		l := line(i)
-		if i == c.sel && !unfocused {
+		if i == c.Index && !unfocused {
 			l = append(term.Line(nil), l...)
 			for j := range l {
 				if l[j].St.BG == 0 { // a mark shows through
@@ -84,6 +46,45 @@ func (c *cursor) rows(n, h int, line func(i int) term.Line) []term.Line {
 		out = append(out, l)
 	}
 	return out
+}
+
+// screen combines the active view, pending choices and the status line.
+func (a *App) screen(w, h int) []term.Line {
+	view := a.top()
+	h-- // reserve the status line
+	if l, ok := view.(lister); ok {
+		l.cur().n = 0 // set again by the draw, if it shows a list
+	}
+	lines := view.Draw(a, w, h)
+	if len(lines) > h {
+		lines = lines[:h]
+	}
+	for len(lines) < h {
+		lines = append(lines, nil)
+	}
+	st := sDim
+	switch {
+	case a.msgAsk:
+		st = term.Style{FG: cGold, Bold: true}
+	case a.msgErr:
+		st = sRed
+	}
+	bottom := term.Text(a.msg, st)
+	right := status(a, view)
+	if hv, ok := view.(hinter); ok && a.msg == "" && a.cfg.Hints {
+		hs := hv.Hints(a) // as many as fit, first ones first
+		for len(hs) > 1 && widget.Width(hintLine(hs))+widget.Width(right)+1 > w {
+			hs = hs[:len(hs)-1]
+		}
+		bottom = hintLine(hs)
+	}
+	visible := min(len(a.choices), h)
+	for i, choice := range a.choices[:visible] {
+		lines[h-visible+i] = term.Text(pad(" "+choice, w), term.Style{FG: term.RGB(210, 210, 210), BG: term.RGB(0, 0, 0)})
+	}
+	lines = append(lines, widget.Spread(bottom, right, w))
+	paint(lines)
+	return lines
 }
 
 // status is the right side of the bottom line, like lf: how many are
@@ -111,7 +112,7 @@ func status(a *App, v View) term.Line {
 		}
 	}
 	if c, ok := v.(lister); ok && c.cur().n > 0 {
-		add(term.Seg{Text: fmt.Sprintf("%d/%d", c.cur().sel+1, c.cur().n)})
+		add(term.Seg{Text: fmt.Sprintf("%d/%d", c.cur().Index+1, c.cur().n)})
 	}
 	if l != nil {
 		l = append(l, term.Seg{Text: " "}) // keep off the last cell, like lf
@@ -136,40 +137,6 @@ func hintLine(hs []string) term.Line {
 	return l
 }
 
-// width of a line in cells.
-func width(l term.Line) int {
-	n := 0
-	for _, s := range l {
-		n += term.Width(s.Text)
-	}
-	return n
-}
-
-// fit cuts or pads a line to exactly w cells.
-func fit(l term.Line, w int) term.Line {
-	var out term.Line
-	n := 0
-	for _, s := range l {
-		txt := term.Clean(s.Text)
-		c := term.Width(txt)
-		if n+c > w {
-			txt = term.Cut(txt, w-n)
-			c = term.Width(txt)
-		}
-		if txt != "" {
-			out = append(out, term.Seg{Text: txt, St: s.St})
-			n += c
-		}
-		if n >= w {
-			return out
-		}
-	}
-	if n < w {
-		out = append(out, term.Seg{Text: strings.Repeat(" ", w-n)})
-	}
-	return out
-}
-
 // trunc cuts s to w cells, ending in … when cut.
 func trunc(s string, w int) string {
 	if w <= 0 {
@@ -187,64 +154,8 @@ func pad(s string, w int) string {
 	return s + strings.Repeat(" ", max(w-term.Width(s), 0))
 }
 
-// spread puts left and right on one line of w cells.
-func spread(left, right term.Line, w int) term.Line {
-	if width(right) >= w {
-		return fit(right, w)
-	}
-	gap := w - width(left) - width(right)
-	if gap < 1 { // the right side wins: it says where you are
-		left, gap = fit(left, w-width(right)-1), 1
-	}
-	l := append(append(term.Line(nil), left...), term.Seg{Text: strings.Repeat(" ", gap)})
-	return append(l, right...)
-}
-
-// frame draws a box with one or two panes and the title in the top
-// border. right == nil means one pane; lw is the left pane's width.
-// It returns exactly h lines.
 func frame(w, h, lw int, title term.Line, left, right []term.Line) []term.Line {
-	inner := h - 2
-	if inner < 1 || w < 6 {
-		return nil
-	}
-	bar := func(n int) string { return strings.Repeat("─", max(n, 0)) }
-	top := func(n int) term.Line {
-		t := fit(append(append(term.Line{{Text: " "}}, title...), term.Seg{Text: " "}), min(width(title)+2, n-1))
-		return append(append(term.Line{{Text: "─", St: sBorder}}, t...), term.Seg{Text: bar(n - 1 - width(t)), St: sBorder})
-	}
-	row := func(parts ...term.Line) term.Line {
-		l := term.Line{{Text: "│", St: sBorder}}
-		for _, p := range parts {
-			l = append(l, p...)
-			l = append(l, term.Seg{Text: "│", St: sBorder})
-		}
-		return l
-	}
-	get := func(ls []term.Line, i int) term.Line {
-		if i < len(ls) {
-			return ls[i]
-		}
-		return nil
-	}
-	var out []term.Line
-	if right == nil {
-		lw = w - 2
-		t := append(term.Line{{Text: "┌", St: sBorder}}, top(lw)...)
-		out = append(out, append(t, term.Seg{Text: "┐", St: sBorder}))
-		for i := 0; i < inner; i++ {
-			out = append(out, row(fit(get(left, i), lw)))
-		}
-		return append(out, term.Text("└"+bar(lw)+"┘", sBorder))
-	}
-	rw := w - 3 - lw
-	t := append(term.Line{{Text: "┌", St: sBorder}}, top(lw)...)
-	t = append(t, term.Seg{Text: "┬" + bar(rw) + "┐", St: sBorder})
-	out = append(out, t)
-	for i := 0; i < inner; i++ {
-		out = append(out, row(fit(get(left, i), lw), fit(get(right, i), rw)))
-	}
-	return append(out, term.Text("└"+bar(lw)+"┴"+bar(rw)+"┘", sBorder))
+	return widget.Frame(w, h, lw, title, left, right, sBorder)
 }
 
 // paneRows is how many content rows a frame of height h has.
@@ -260,4 +171,7 @@ func listWidth(w int) int { return (w - 3) / 2 }
 func rightWidth(w, lw int) int { return w - 3 - lw }
 
 // page is how far ctrl-d moves.
-func page(a *App) int { return paneRows(a.t.H - 1) }
+func page(a *App) int {
+	_, h := a.t.Size()
+	return paneRows(h - 1)
+}

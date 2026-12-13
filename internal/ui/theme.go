@@ -3,8 +3,9 @@ package ui
 import (
 	"hash/fnv"
 
+	"github.com/gokberkgunes/belgi/term"
+
 	"raf/internal/lib"
-	"raf/internal/term"
 )
 
 // theme is the colors around the papers: the background, text, dim
