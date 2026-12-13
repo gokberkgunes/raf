@@ -318,6 +318,15 @@ func TestAPA(t *testing.T) {
 			"Wang, S. Y. (1999). RANS models for turbulent flow: A review?"},
 		{Paper{Title: "Odor plumes: a flume study", Venue: "Marine Ecology"},
 			"Odor plumes: A flume study. (n.d.). Marine Ecology."},
+		{Paper{Title: "Flow", Authors: "Heidi M. Nepf", Year: "2012", Venue: "Annual Review of Fluid Mechanics",
+			Volume: "44", Pages: "123-144", Article: "9"},
+			"Nepf, H. M. (2012). Flow. Annual Review of Fluid Mechanics, 44, 123–144."},
+		{Paper{Title: "Hydrodynamics", Authors: "J. Barman", Year: "2024", Venue: "Advances in Water Resources",
+			Volume: "185", Issue: "2", Article: "104642", DOI: "10.1016/j.advwatres.2024.104642"},
+			"Barman, J. (2024). Hydrodynamics. Advances in Water Resources, 185(2), Article 104642. https://doi.org/10.1016/j.advwatres.2024.104642"},
+		{Paper{Title: "Shelter", Authors: "A. Baladrón", Year: "2021", Venue: "Science of The Total Environment",
+			Volume: "769", Pages: "145339", Article: "145339"},
+			"Baladrón, A. (2021). Shelter. Science of The Total Environment, 769, Article 145339."},
 	} {
 		if got := APA(&c.p); got != c.want {
 			t.Errorf("got  %s\nwant %s", got, c.want)

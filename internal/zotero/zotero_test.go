@@ -32,14 +32,16 @@ create table itemNotes (itemID int, parentItemID int, note text);
 create table itemAnnotations (itemID int, parentItemID int, text text, comment text, pageLabel text, sortIndex text);
 
 insert into itemTypes values (1, 'journalArticle'), (2, 'attachment'), (3, 'note'), (4, 'annotation');
-insert into fieldsCombined values (1, 'title'), (2, 'date'), (3, 'DOI'), (4, 'publicationTitle'), (5, 'url');
+insert into fieldsCombined values (1, 'title'), (2, 'date'), (3, 'DOI'), (4, 'publicationTitle'), (5, 'url'),
+	(6, 'volume'), (7, 'issue'), (8, 'pages');
 insert into creatorTypes values (1, 'author'), (2, 'editor');
 
 -- 1: a paper with two pdfs (one missing), collections, tags, a note, a highlight
 insert into items values (1, 1, 'P1', '2024-01-02 10:00:00');
 insert into itemDataValues values (1, 'Mixing layers and coherent structures in <i>vegetated</i> aquatic flows'),
-	(2, '2002-00-00 2002'), (3, '10.1/x'), (4, 'Geophysical Research Letters');
-insert into itemData values (1, 1, 1), (1, 2, 2), (1, 3, 3), (1, 4, 4);
+	(2, '2002-00-00 2002'), (3, '10.1/x'), (4, 'Geophysical Research Letters'),
+	(8, '29'), (9, '11'), (10, '54-1-54-4');
+insert into itemData values (1, 1, 1), (1, 2, 2), (1, 3, 3), (1, 4, 4), (1, 6, 8), (1, 7, 9), (1, 8, 10);
 insert into creators values (1, 'Marco', 'Ghisalberti'), (2, 'Heidi M.', 'Nepf');
 insert into itemCreators values (1, 2, 1, 1), (1, 1, 1, 0);
 insert into items values (2, 2, 'A2', '2024-01-02 10:00:01'), (3, 2, 'A3', '2024-01-02 10:00:02');
@@ -89,7 +91,7 @@ func TestRead(t *testing.T) {
 	p := mixing.Paper
 	want := lib.Paper{Title: "Mixing layers and coherent structures in vegetated aquatic flows",
 		Authors: "Marco Ghisalberti; Heidi M. Nepf", Year: "2002", Venue: "Geophysical Research Letters",
-		DOI: "10.1/x", Tags: []string{"ecological/fish", "river-dynamics"}, Added: "2024-01-02"}
+		Volume: "29", Issue: "11", Pages: "54-1-54-4", DOI: "10.1/x", Tags: []string{"ecological/fish", "river-dynamics"}, Added: "2024-01-02"}
 	if !reflect.DeepEqual(p, want) {
 		t.Errorf("got  %+v\nwant %+v", p, want)
 	}

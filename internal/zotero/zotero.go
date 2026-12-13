@@ -332,6 +332,10 @@ func paper(f map[string]string) lib.Paper {
 	p := lib.Paper{
 		Title:    plain(f["title"]),
 		DOI:      f["DOI"],
+		Volume:   plain(f["volume"]),
+		Issue:    plain(f["issue"]),
+		Pages:    plain(f["pages"]),
+		Article:  plain(f["articleNumber"]),
 		Abstract: strings.TrimPrefix(plain(f["abstractNote"]), "Abstract "), // a publisher's heading
 	}
 	if y := f["date"]; len(y) >= 4 && y[:4] != "0000" {

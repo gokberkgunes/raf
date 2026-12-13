@@ -51,6 +51,10 @@ type Paper struct {
 	Authors   string // "Heidi M. Nepf; Marco Ghisalberti"
 	Year      string
 	Venue     string
+	Volume    string
+	Issue     string
+	Pages     string // 45-67
+	Article   string // an article number, for journals without pages
 	DOI       string
 	Arxiv     string
 	Abstract  string
@@ -72,7 +76,7 @@ type Paper struct {
 }
 
 // Fields are the .raf keys, in the order a new file gets them.
-var Fields = []string{"hash", "title", "authors", "year", "venue", "doi", "arxiv", "apa",
+var Fields = []string{"hash", "title", "authors", "year", "venue", "volume", "issue", "pages", "article", "doi", "arxiv", "apa",
 	"tags", "status", "tier", "rating", "star", "lineage", "added", "added_time", "opened", "finished", "abstract"}
 
 // get is the .raf value of a key.
@@ -88,6 +92,14 @@ func (p *Paper) get(k string) string {
 		return p.Year
 	case "venue":
 		return p.Venue
+	case "volume":
+		return p.Volume
+	case "issue":
+		return p.Issue
+	case "pages":
+		return p.Pages
+	case "article":
+		return p.Article
 	case "doi":
 		return p.DOI
 	case "arxiv":
@@ -135,6 +147,14 @@ func (p *Paper) put(k, v string) error {
 		p.Year = v
 	case "venue":
 		p.Venue = v
+	case "volume":
+		p.Volume = v
+	case "issue":
+		p.Issue = v
+	case "pages":
+		p.Pages = v
+	case "article":
+		p.Article = v
 	case "doi":
 		p.DOI = v
 	case "arxiv":

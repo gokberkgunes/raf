@@ -1,6 +1,9 @@
 package meta
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestFindDOI(t *testing.T) {
 	for in, want := range map[string]string{
@@ -98,5 +101,20 @@ func TestLink(t *testing.T) {
 		if got := Link(in); got != want {
 			t.Errorf("%q: got %q", in, got)
 		}
+	}
+}
+
+func TestCrossrefPaper(t *testing.T) {
+	body := `{"message": {"DOI": "10.1016/j.advwatres.2024.104642", "title": ["Hydrodynamics in <i>channels</i>"],
+		"container-title": ["Advances in Water Resources"], "volume": "185", "issue": "2", "page": "45-67",
+		"article-number": "104642", "author": [{"given": "J.", "family": "BARMAN"}],
+		"issued": {"date-parts": [[2024, 3]]}}}`
+	p, err := crossrefPaper(strings.NewReader(body), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Title != "Hydrodynamics in channels" || p.Authors != "J. Barman" || p.Year != "2024" ||
+		p.Volume != "185" || p.Issue != "2" || p.Pages != "45-67" || p.Article != "104642" {
+		t.Errorf("got %+v", p)
 	}
 }

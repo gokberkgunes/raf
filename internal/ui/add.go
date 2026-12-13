@@ -508,8 +508,8 @@ type fetchedFor struct {
 }
 
 // fetchData asks Crossref for papers' data by their DOI, or the DOI found
-// on their pdf. What comes back fills in the title, authors, year, venue
-// and abstract; R then renames the files to match.
+// on their pdf. What comes back fills in the title, authors, year, venue,
+// volume, issue, pages, article number and abstract; R then renames the files to match.
 func (a *App) fetchData(ps []*lib.Paper) {
 	if a.fetch != nil {
 		a.fail(fmt.Errorf("still asking Crossref about %d", a.fetch.left))
@@ -566,7 +566,9 @@ func (a *App) pollFetch() {
 			p.Year = cmp.Or(g.Year, p.Year)
 			p.Venue = cmp.Or(g.Venue, p.Venue)
 			p.Abstract = cmp.Or(g.Abstract, p.Abstract)
-			if a.save([]*lib.Paper{p}, "title", "authors", "year", "venue", "doi", "abstract") {
+			p.Volume, p.Issue = cmp.Or(g.Volume, p.Volume), cmp.Or(g.Issue, p.Issue)
+			p.Pages, p.Article = cmp.Or(g.Pages, p.Pages), cmp.Or(g.Article, p.Article)
+			if a.save([]*lib.Paper{p}, "title", "authors", "year", "venue", "volume", "issue", "pages", "article", "doi", "abstract") {
 				msg := "from Crossref: " + trunc(p.Title, 50)
 				if lib.FileName(p) != p.Name && !strings.HasPrefix(p.Name, lib.FileName(p)+"-") {
 					msg += ". R renames the files"

@@ -9,8 +9,8 @@ import (
 
 // APA is the paper's reference in APA style, as plain text to paste into
 // a document: Nepf, H. M. (2012). Flow and transport in regions with
-// aquatic vegetation. Annual Review of Fluid Mechanics. https://doi.org/...
-// raf keeps no volume, issue or pages, so they are left out.
+// aquatic vegetation. Annual Review of Fluid Mechanics, 44, 123–144.
+// https://doi.org/...
 func APA(p *Paper) string {
 	var b strings.Builder
 	year := p.Year
@@ -27,8 +27,8 @@ func APA(p *Paper) string {
 	if venue == "" && p.Arxiv != "" {
 		venue = "arXiv"
 	}
-	if venue != "" {
-		b.WriteString(" " + stop(venue))
+	if src := source(p); venue != "" || src != "" {
+		b.WriteString(" " + stop(strings.Join(nonEmpty(venue, src), ", ")))
 	}
 	switch {
 	case p.DOI != "":
@@ -48,6 +48,34 @@ func APAList(ps []*Paper) string {
 	}
 	sort.Strings(refs)
 	return strings.Join(refs, "\n")
+}
+
+// source is where in its venue a paper is: 44(2), 123–144 or 12,
+// Article 104642. Pages win over an article number, unless they are the
+// article number again.
+func source(p *Paper) string {
+	vol := strings.TrimSpace(p.Volume)
+	if is := strings.TrimSpace(p.Issue); is != "" {
+		vol += "(" + is + ")"
+	}
+	where, n := strings.TrimSpace(p.Pages), strings.TrimSpace(p.Article)
+	switch {
+	case n != "" && (where == "" || where == n): // publishers give it as the page too
+		where = "Article " + n
+	case where != "":
+		where = strings.NewReplacer("--", "–", "-", "–", " ", "").Replace(where)
+	}
+	return strings.Join(nonEmpty(vol, where), ", ")
+}
+
+func nonEmpty(ss ...string) []string {
+	var out []string
+	for _, s := range ss {
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // stop ends s with a full stop, unless it ends with ., ? or ! already.

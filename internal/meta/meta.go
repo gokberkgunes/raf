@@ -138,19 +138,29 @@ func Crossref(ctx context.Context, doi string) (lib.Paper, error) {
 	if resp.StatusCode != 200 {
 		return p, fmt.Errorf("crossref: %s", resp.Status)
 	}
+	return crossrefPaper(resp.Body, doi)
+}
+
+// crossrefPaper reads Crossref's answer about a DOI.
+func crossrefPaper(body io.Reader, doi string) (lib.Paper, error) {
+	var p lib.Paper
 	var r struct {
 		Message struct {
 			DOI       string
 			Title     []string
 			Container []string `json:"container-title"`
 			Abstract  string
+			Volume    string
+			Issue     string
+			Page      string
+			Article   string `json:"article-number"`
 			Author    []struct{ Given, Family, Name string }
 			Issued    struct {
 				Parts [][]int `json:"date-parts"`
 			}
 		}
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
+	if err := json.NewDecoder(body).Decode(&r); err != nil {
 		return p, fmt.Errorf("crossref: %v", err)
 	}
 	m := r.Message
@@ -174,6 +184,7 @@ func Crossref(ctx context.Context, doi string) (lib.Paper, error) {
 		p.Year = strconv.Itoa(m.Issued.Parts[0][0])
 	}
 	p.Abstract = strings.TrimPrefix(plain(m.Abstract), "Abstract ")
+	p.Volume, p.Issue, p.Pages, p.Article = plain(m.Volume), plain(m.Issue), plain(m.Page), plain(m.Article)
 	if p.Title == "" {
 		return p, fmt.Errorf("crossref has no title for %s", doi)
 	}
